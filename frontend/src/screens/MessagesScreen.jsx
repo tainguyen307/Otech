@@ -4,7 +4,7 @@ import { Check, CheckCheck, ChevronLeft, LoaderCircle, MessageCircle, RefreshCw,
 import { API_URL, apiErrorMessage, apiFetch } from '../lib/api'
 
 function websocketUrl() {
-  const api = new URL(API_URL)
+  const api = new URL(API_URL, window.location.origin)
   return `${api.protocol === 'https:' ? 'wss:' : 'ws:'}//${api.host}/ws`
 }
 
