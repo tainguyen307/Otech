@@ -90,9 +90,9 @@ Backend đọc các biến môi trường sau.
 | `SIGNUP_OTP_EXPIRATION_MINUTES` | Thời hạn mã xác minh đăng ký | `10` |
 | `LOGIN_MAX_FAILURES`, `LOGIN_LOCKOUT_MINUTES` | Số lần đăng nhập sai tối đa và thời hạn rate limit | `5` lần trong `15` phút |
 
-Các credential chỉ được cấp qua biến môi trường hoặc secret manager; `application.properties` không chứa secret mặc định. API key phải đi cùng API secret thuộc cùng một Cloudinary account. Nếu Cloudinary trả lỗi `Invalid Signature`, kiểm tra lại Cloud name, API Key và API Secret trong Cloudinary Dashboard, sau đó khởi động lại backend. Không dùng `.env` của frontend để cấu hình backend. Nếu credential từng được lưu trong source hoặc lịch sử Git còn hiệu lực, hãy thu hồi và thay mới.
+Các credential chỉ được cấp qua biến môi trường, file `.env` local hoặc secret manager; `application.properties` không chứa secret mặc định. Backend tự nạp `.env` ở thư mục làm việc hiện tại hoặc `backend/otech/.env` khi chạy từ workspace root. API key phải đi cùng API secret thuộc cùng một Cloudinary account. Nếu Cloudinary trả lỗi `Invalid Signature`, kiểm tra lại Cloud name, API Key và API Secret trong Cloudinary Dashboard, sau đó khởi động lại backend. Không dùng `.env` của frontend để cấu hình backend. Nếu credential từng được lưu trong source hoặc lịch sử Git còn hiệu lực, hãy thu hồi và thay mới.
 
-Để cấu hình upload local, sao chép `backend/otech/.env.example` thành `backend/otech/.env`, điền Cloud name, API key và API secret từ cùng một Cloudinary account rồi khởi động backend với working directory `backend/otech`. `.env` đã được Git bỏ qua. Có thể thay bằng ba biến môi trường tương ứng; backend phải được khởi động lại sau khi cập nhật cấu hình.
+Để cấu hình backend local, sao chép `backend/otech/.env.example` thành `backend/otech/.env`, điền thông tin database và tạo `JWT_SECRET` ngẫu nhiên tối thiểu 32 byte. Điền Cloud name, API key và API secret từ cùng một Cloudinary account nếu cần upload; thông tin SMTP chỉ cần khi bật gửi email. `.env` đã được Git bỏ qua. Có thể thay bằng biến môi trường tương ứng; backend phải được khởi động lại sau khi cập nhật cấu hình.
 
 Frontend đọc tùy chọn `VITE_API_URL`, mặc định là `/api`. Vite chuyển tiếp `/api` và `/ws` đến backend local; Nginx trong image Docker chuyển tiếp các đường dẫn này đến backend container. File mẫu nằm tại `frontend/.env.example`; có thể tạo `frontend/.env.local` để ghi URL API đầy đủ nếu cần gọi API ở host khác.
 
@@ -108,7 +108,7 @@ Các kiểm thử khởi động backend dùng profile `test` với H2 trong b�
    ```
 
    Nếu database đã có dữ liệu, sao lưu trước rồi chạy lại **duy nhất** `script.sql` trên đúng database. Các bảng, kiểu enum, cột bổ sung và index dùng điều kiện tồn tại; seed mẫu không nhân bản dữ liệu. Migration Page sang Group chỉ đổi tên bảng/cột/enum tại chỗ để ứng dụng mới tiếp tục dùng dữ liệu cũ; không xóa bảng hoặc bản ghi. Không cần chạy thêm migration SQL nào khác. Đảm bảo URL và tài khoản cơ sở dữ liệu khớp với backend.
-2. Mở PowerShell tại thư mục gốc `Otech`, đặt `DB_USERNAME`, `DB_PASSWORD` và `JWT_SECRET` trong môi trường chạy backend. Dùng khóa JWT ngẫu nhiên riêng cho từng môi trường (tối thiểu 32 byte). Cấu hình `MAIL_USERNAME`/`MAIL_PASSWORD` để gửi mã xác minh/khôi phục; cấu hình đủ ba biến Cloudinary để tải ảnh. Không ghi các giá trị này vào file được commit.
+2. Sao chép `backend/otech/.env.example` thành `backend/otech/.env` rồi đặt thông tin database và `JWT_SECRET` ngẫu nhiên riêng cho môi trường (tối thiểu 32 byte). Cấu hình `MAIL_USERNAME`/`MAIL_PASSWORD` để gửi mã xác minh/khôi phục; cấu hình đủ ba biến Cloudinary để tải ảnh. Không commit file `.env`.
 3. Khởi động backend:
 
    ```powershell
