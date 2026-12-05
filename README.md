@@ -69,32 +69,32 @@ Hibernate không tự tạo schema vì `spring.jpa.hibernate.ddl-auto=none`. To�
 
 ## Cấu hình
 
-Backend đọc các biến môi trường sau. Hãy cấu hình chúng trong môi trường chạy, không ghi thông tin bí mật vào mã nguồn.
+Backend đọc các biến môi trường sau.
 
 | Biến | Mục đích | Mặc định / ghi chú |
 | --- | --- | --- |
 | `DB_URL` | JDBC URL của PostgreSQL | `jdbc:postgresql://localhost:5432/Otech` |
 | `DB_USERNAME`, `DB_PASSWORD` | Tài khoản cơ sở dữ liệu | Local mặc định dùng `postgres`; luôn đặt mật khẩu riêng qua môi trường |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Kết nối Redis cho rate limit đăng nhập | `localhost`, `6379`, không mật khẩu |
-| `JWT_SECRET` | Khóa ký JWT | Bắt buộc khi triển khai; thay giá trị dự phòng trong properties bằng khóa ngẫu nhiên riêng, tối thiểu 32 byte |
+| `JWT_SECRET` | Khóa ký JWT | Không có giá trị mặc định; bắt buộc khi chạy backend, dùng khóa ngẫu nhiên riêng tối thiểu 32 byte |
 | `JWT_EXPIRATION_MS` | Thời hạn JWT, mili giây | `86400000` |
 | `SERVER_PORT` | Cổng API | `8080` |
 | `CORS_ALLOWED_ORIGINS` | Danh sách origin frontend, phân tách bằng dấu phẩy | `http://localhost:5173` |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Kết nối SMTP | Host mặc định `smtp.gmail.com`, cổng `587`; thay mọi giá trị dự phòng bằng thông tin SMTP qua môi trường |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Kết nối SMTP | Host mặc định `smtp.gmail.com`, cổng `587`; credential tùy chọn và chỉ cấu hình qua môi trường |
 | `MAIL_FROM` | Địa chỉ gửi email | Mặc định lấy từ `MAIL_USERNAME` |
-| `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS` | Xác thực SMTP và TLS | Mặc định bật |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Lưu ảnh đại diện, ảnh bài viết và tin sản phẩm | Thay mọi giá trị dự phòng bằng đúng ba giá trị của cùng một tài khoản Cloudinary qua môi trường trước khi triển khai |
+| `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS` | Xác thực SMTP và TLS | Xác thực mặc định tắt; STARTTLS mặc định bật |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Lưu ảnh đại diện, ảnh bài viết và tin sản phẩm | Mặc định trống; upload chỉ bật khi cấu hình đủ ba giá trị từ cùng một tài khoản Cloudinary |
 | `APP_MONETIZATION_FREE_LISTINGS_PER_DAY` | Số tin miễn phí mỗi ngày | `1`; thay đổi khi có chính sách được duyệt |
 | `APP_MONETIZATION_TIME_ZONE` | Múi giờ tính hạn mức và thời hạn gói | `Asia/Ho_Chi_Minh` |
 | `RESET_TOKEN_EXPIRATION_MINUTES` | Thời hạn mã khôi phục mật khẩu | `30` |
 | `SIGNUP_OTP_EXPIRATION_MINUTES` | Thời hạn mã xác minh đăng ký | `10` |
 | `LOGIN_MAX_FAILURES`, `LOGIN_LOCKOUT_MINUTES` | Số lần đăng nhập sai tối đa và thời hạn rate limit | `5` lần trong `15` phút |
 
-Trước khi triển khai, thay mọi giá trị nhạy cảm hoặc giá trị dự phòng trong `application.properties` bằng cấu hình lấy từ môi trường; API key phải đi cùng API secret thuộc cùng một Cloudinary account. Nếu Cloudinary trả lỗi `Invalid Signature`, kiểm tra lại Cloud name, API Key và API Secret trong Cloudinary Dashboard, sau đó khởi động lại backend. Không dùng `.env` của frontend để cấu hình backend. Nếu credential từng được lưu trong source hoặc lịch sử Git còn hiệu lực, hãy thu hồi và thay mới.
+Các credential chỉ được cấp qua biến môi trường, file `.env` local hoặc secret manager; `application.properties` không chứa secret mặc định. Backend tự nạp `.env` ở thư mục làm việc hiện tại hoặc `backend/otech/.env` khi chạy từ workspace root. API key phải đi cùng API secret thuộc cùng một Cloudinary account. Nếu Cloudinary trả lỗi `Invalid Signature`, kiểm tra lại Cloud name, API Key và API Secret trong Cloudinary Dashboard, sau đó khởi động lại backend. Không dùng `.env` của frontend để cấu hình backend. Nếu credential từng được lưu trong source hoặc lịch sử Git còn hiệu lực, hãy thu hồi và thay mới.
 
-Để cấu hình upload local, sao chép `backend/otech/.env.example` thành `backend/otech/.env`, điền Cloud name, API key và API secret từ cùng một Cloudinary account rồi khởi động backend với working directory `backend/otech`. `.env` đã được Git bỏ qua. Có thể thay bằng ba biến môi trường tương ứng; backend phải được khởi động lại sau khi cập nhật cấu hình.
+Để cấu hình backend local, sao chép `backend/otech/.env.example` thành `backend/otech/.env`, điền thông tin database và tạo `JWT_SECRET` ngẫu nhiên tối thiểu 32 byte. Điền Cloud name, API key và API secret từ cùng một Cloudinary account nếu cần upload; thông tin SMTP chỉ cần khi bật gửi email. `.env` đã được Git bỏ qua. Có thể thay bằng biến môi trường tương ứng; backend phải được khởi động lại sau khi cập nhật cấu hình.
 
-Frontend đọc tùy chọn `VITE_API_URL`, mặc định là `http://localhost:8080/api`. File mẫu nằm tại `frontend/.env.example`; có thể tạo `frontend/.env.local` để ghi URL riêng cho máy phát triển.
+Frontend đọc tùy chọn `VITE_API_URL`, mặc định là `/api`. Vite chuyển tiếp `/api` và `/ws` đến backend local; Nginx trong image Docker chuyển tiếp các đường dẫn này đến backend container. File mẫu nằm tại `frontend/.env.example`; có thể tạo `frontend/.env.local` để ghi URL API đầy đủ nếu cần gọi API ở host khác.
 
 Các kiểm thử khởi động backend dùng profile `test` với H2 trong bộ nhớ và khóa ký dành riêng cho kiểm thử; chúng không cần credential của môi trường chạy ứng dụng.
 
@@ -108,7 +108,7 @@ Các kiểm thử khởi động backend dùng profile `test` với H2 trong b�
    ```
 
    Nếu database đã có dữ liệu, sao lưu trước rồi chạy lại **duy nhất** `script.sql` trên đúng database. Các bảng, kiểu enum, cột bổ sung và index dùng điều kiện tồn tại; seed mẫu không nhân bản dữ liệu. Migration Page sang Group chỉ đổi tên bảng/cột/enum tại chỗ để ứng dụng mới tiếp tục dùng dữ liệu cũ; không xóa bảng hoặc bản ghi. Không cần chạy thêm migration SQL nào khác. Đảm bảo URL và tài khoản cơ sở dữ liệu khớp với backend.
-2. Mở PowerShell tại thư mục gốc `Otech`, đặt `DB_USERNAME`, `DB_PASSWORD` và `JWT_SECRET` trong môi trường chạy backend. Dùng khóa JWT ngẫu nhiên riêng cho từng môi trường (tối thiểu 32 byte). Cấu hình `MAIL_USERNAME`/`MAIL_PASSWORD` để gửi mã xác minh/khôi phục; cấu hình đủ ba biến Cloudinary để tải ảnh. Không ghi các giá trị này vào file được commit.
+2. Sao chép `backend/otech/.env.example` thành `backend/otech/.env` rồi đặt thông tin database và `JWT_SECRET` ngẫu nhiên riêng cho môi trường (tối thiểu 32 byte). Cấu hình `MAIL_USERNAME`/`MAIL_PASSWORD` để gửi mã xác minh/khôi phục; cấu hình đủ ba biến Cloudinary để tải ảnh. Không commit file `.env`.
 3. Khởi động backend:
 
    ```powershell
@@ -116,7 +116,7 @@ Các kiểm thử khởi động backend dùng profile `test` với H2 trong b�
    .\mvnw.cmd spring-boot:run
    ```
 
-   API mặc định chạy tại `http://localhost:8080`.
+   API mặc định chạy tại `http://localhost:8080`; health check nội bộ có tại `/actuator/health/readiness`.
 
 4. Mở terminal khác, cài dependency và chạy frontend:
 
@@ -126,7 +126,7 @@ Các kiểm thử khởi động backend dùng profile `test` với H2 trong b�
    npm run dev
    ```
 
-   Mở URL Vite in ra, thường là `http://localhost:5173`. Nếu API chạy ở địa chỉ khác, đặt `VITE_API_URL` trong `frontend/.env.local` thành URL gốc `/api`. Origin frontend phải có trong `CORS_ALLOWED_ORIGINS` của backend.
+   Mở URL Vite in ra, thường là `http://localhost:5173`. Vite proxy API và WebSocket qua backend local; nếu cần gọi API ở host khác, đặt `VITE_API_URL` trong `frontend/.env.local` thành URL gốc `/api`. Origin frontend phải có trong `CORS_ALLOWED_ORIGINS` của backend.
 
 ## API hiện có
 
@@ -225,33 +225,36 @@ Chạy backend trong thư mục `backend/otech/`:
 .\mvnw.cmd test
 ```
 
-Backend có unit test cho auth, email, post, profile, JWT, marketplace, chat và một kiểm thử khởi động ứng dụng. Kiểm thử frontend, API độc lập, E2E và báo cáo coverage chưa được cấu hình. Lệnh lint toàn dự án vẫn có một số lỗi có sẵn trong source cũ; các file frontend thay đổi được lint riêng khi kiểm tra.
+Backend có unit test cho auth, email, post, profile, JWT, marketplace, chat và kiểm thử khởi động ứng dụng. Frontend có Playwright E2E cho marketplace, notification và một số trường hợp lỗi. CI chạy ESLint, SpotBugs, SonarQube (khi được cấu hình), backend test và Playwright E2E.
 
 ## Triển khai
 
-Repository hiện chưa có CI/CD, Docker hay cấu hình staging/production. Các bước dưới đây hướng dẫn đóng gói thủ công; dự án chưa có môi trường production được cấu hình trong repository.
+GitHub Actions tại `.github/workflows/ci-cd.yml` chạy tuần tự bảy chặng: build → ESLint → SpotBugs/SonarQube → backend và Playwright tests → Trivy (dependency, secret, cấu hình) → build/push Docker → deploy SSH và đợi health check. Pull request và các branch khác chạy kiểm tra, gồm build Docker, nhưng không push image. Push lên default branch hoặc tag phát hành `v*` sẽ publish image lên GHCR; deploy tự động sau đó.
 
-1. Chuẩn bị PostgreSQL bên ngoài và áp dụng schema tương thích với mã nguồn. Schema hiện phải được cung cấp riêng, vì vậy quy trình chưa thể tái lập chỉ từ repository.
-2. Cấu hình secret trong secret manager của nền tảng: thông tin database, `JWT_SECRET`, SMTP và Cloudinary. Không dùng các giá trị dự phòng đang có trong mã nguồn. Đặt `SERVER_PORT` và `CORS_ALLOWED_ORIGINS` theo môi trường đích.
-3. Đóng gói và chạy backend:
+### Cấu hình lần đầu
 
-   ```powershell
-   Set-Location backend/otech
-   .\mvnw.cmd clean package
+1. Chuẩn bị máy Linux có Docker Compose v2, PostgreSQL và Redis (dịch vụ ngoài), DNS/HTTPS reverse proxy nếu public Internet. Cấp schema database tương thích trước khi deploy; schema SQL hiện không nằm trong repository Otech.
+2. Tạo GitHub Actions secrets: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` (đường dẫn tuyệt đối, chỉ gồm chữ/số/`._-/`), `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `GHCR_USERNAME` và `GHCR_READ_TOKEN` (chỉ cần quyền đọc package). `DEPLOY_KNOWN_HOSTS` phải chứa host key đã xác minh với nhà cung cấp máy chủ; workflow không tự tin cậy kết quả `ssh-keyscan`.
+3. Trước lần deploy đầu tiên, tạo `DEPLOY_PATH` trên máy chủ, chép `deploy/.env.example` từ workspace đến đó, sao chép thành `.env`, đặt quyền `600` và điền database, Redis, JWT, CORS, SMTP/Cloudinary nếu dùng. Giữ file `.env` chỉ trên máy chủ; đặt `IMAGE_NAMESPACE` đúng theo owner/repository GHCR. Cổng public mặc định là `80`; TLS nên được kết thúc tại reverse proxy/load balancer. Mỗi lần deploy, workflow cập nhật `compose.prod.yaml` và `.env.example` nhưng không ghi đè `.env`.
+4. Cấu hình tùy chọn Sonar bằng GitHub secret `SONAR_TOKEN` và variable `SONAR_PROJECT_KEY`; đặt `SONAR_HOST_URL` nếu dùng SonarQube tự quản lý. Sonar chỉ chạy trên default branch/tag phát hành (không đưa token vào job pull request); nếu thiếu token/project key thì SpotBugs vẫn chạy, còn bước Sonar bị bỏ qua.
+5. Đẩy commit lên default branch để tự deploy image theo tag `sha-<7 ký tự>`. Tạo tag SemVer và push để phát hành có phiên bản:
+
+   ```sh
+   git tag -a v1.2.3 -m "Release v1.2.3"
+   git push origin v1.2.3
    ```
 
-   Artifact dự kiến: `target/otech-0.0.1-SNAPSHOT.jar`. Chạy bằng `java -jar target/otech-0.0.1-SNAPSHOT.jar` sau khi đã cấu hình biến môi trường. Cần bổ sung health check và log/giám sát trước khi mở dịch vụ production.
+   Hai image `backend` và `frontend` được gắn tag `v1.2.3` cùng SHA commit và deploy tự động sau khi toàn bộ chặng trước thành công. Tag theo nhánh default là `sha-<7 ký tự>`; tag đầy đủ `sha-<commit>` cũng được giữ.
+6. Rollback: đặt `IMAGE_TAG` trong lệnh Compose về tag `vX.Y.Z` hoặc `sha-...` đã deploy trước đó, pull image rồi chạy Compose:
 
-4. Build frontend:
-
-   ```powershell
-   Set-Location frontend
-   npm ci
-   npm run build
+   ```sh
+   IMAGE_TAG=sha-xxxxxxx docker compose -f compose.prod.yaml pull
+   IMAGE_TAG=sha-xxxxxxx docker compose -f compose.prod.yaml up -d --wait
    ```
 
-   Phân phối thư mục `dist/` qua static hosting có HTTPS và fallback về `index.html` cho SPA. Đặt `VITE_API_URL` trước khi build để nhúng URL API môi trường đích; cấu hình CORS backend cho đúng origin frontend.
-5. Trước khi mở truy cập, kiểm tra đăng nhập, xác minh email, hồ sơ, kết nối database và upload ảnh. Lưu artifact/version đã phát hành và ghi lại quy trình rollback; hiện chưa có rollback tự động, health-check endpoint, giám sát/cảnh báo hoặc bằng chứng triển khai staging/production.
+   Kiểm tra trạng thái bằng `docker compose ps` và log bằng `docker compose logs`.
+
+Compose chỉ publish frontend; API/WebSocket đi qua reverse proxy Nginx và backend có readiness health check. Workflow triển khai yêu cầu secrets ở trên và môi trường production phải có `.env` hợp lệ trên host. GitHub Environment `production` có thể bật approval trước deploy trong repository settings.
 
 ## Nợ kỹ thuật và kế hoạch xử lý
 
@@ -261,10 +264,9 @@ Danh sách dưới đây sắp xếp các việc cần xử lý theo mức độ
 | --- | --- | --- | --- |
 | P0 | **Credential từng được commit:** cấu hình hiện không còn giá trị bí mật mặc định, nhưng credential từng xuất hiện trong lịch sử Git có thể vẫn còn hiệu lực. | Thu hồi/đổi các credential SMTP/Cloudinary và khóa JWT từng commit; giữ secret ngoài Git và cấp qua biến môi trường/secret manager riêng cho từng môi trường. | Credential cũ đã được thu hồi; source và cấu hình triển khai không chứa secret; mỗi môi trường dùng khóa riêng. |
 | P0 | **Schema không nằm trong repository:** `script.sql` ở ngoài repo; Hibernate không tự tạo schema. | Đưa schema vào repository hoặc bổ sung công cụ migration có version; thêm hướng dẫn tạo database sạch. | Một contributor clone mới có thể tạo schema và chạy test/integration setup mà không cần file ngoài workspace. |
-| P1 | **Lint frontend chưa đạt:** source cũ còn lỗi Fast Refresh và hook; thư mục `dev-dist` là output PWA sinh tự động. | Loại trừ artifact sinh tự động khỏi phạm vi lint; sửa các lỗi lint còn lại trong source; giữ lệnh lint trong CI. | `npm run lint` chạy thành công trên source; CI chặn merge khi lint thất bại. |
-| P1 | **Thiếu kiểm thử giao diện và tích hợp:** backend có unit test nhưng chưa có kiểm thử frontend, API/E2E hoặc báo cáo coverage. | Bổ sung kiểm thử API cho auth/profile/posts; thêm E2E cho luồng người dùng chính; cấu hình thu thập coverage và kiểm thử trường hợp lỗi/biên. | Các luồng chính được kiểm tra tự động; pipeline tạo báo cáo coverage và đạt ngưỡng do nhóm thống nhất. |
+| P1 | **Thiếu coverage/API test:** backend unit test và một số luồng E2E đã chạy trong CI nhưng chưa có coverage report hoặc API test độc lập. | Bổ sung kiểm thử API cho auth/profile/posts và cấu hình báo cáo coverage/ngưỡng theo mục tiêu rubric. | Các luồng chính được kiểm tra tự động; pipeline tạo báo cáo coverage và đạt ngưỡng do nhóm thống nhất. |
 | P1 | **Các miền ngoài marketplace/chat chưa hoàn chỉnh:** tương tác bài đăng, Page, thông báo, báo cáo và quản trị vẫn thiếu API/UI đầy đủ; có khu vực cũ chỉ đổi state cục bộ hoặc giữ chỗ. | Với từng user story còn lại, bổ sung acceptance criteria, API/UI, kiểm thử và cập nhật tài liệu; ẩn hoặc vô hiệu hóa phần chưa hỗ trợ. | 100% tính năng đã cam kết có acceptance criteria, luồng backend/frontend, kiểm thử và tài liệu tương ứng. |
-| P1 | **Chưa có quy trình CI/CD và phát hành:** không tìm thấy workflow CI, Docker, security scan, staging, rollback hay monitoring. | Tạo pipeline build, lint, static/security analysis, test và đóng gói; cấu hình secret management; bổ sung quy trình phát hành, rollback, health check, log và cảnh báo. | Pipeline xanh ổn định; có hướng dẫn staging/production đã chạy thử, version phát hành và rollback được kiểm chứng. |
+| P1 | **Môi trường triển khai production chưa được cấu hình:** CI/CD, Docker, security scan, version image và health check đã có; máy chủ, secrets, TLS, monitoring/cảnh báo và lần deploy thực tế vẫn cần thiết lập. | Cấu hình GitHub secrets/environment, database/schema và host; chạy thử deploy/rollback; bổ sung giám sát/cảnh báo. | Pipeline deploy thành công trên môi trường thật; rollback đã thử và health/log/alert được theo dõi. |
 | P1 | **Giới hạn mở rộng của rate limit đăng nhập:** bộ đếm thất bại trước đây nằm trong `ConcurrentHashMap` của `AuthService`, chỉ tồn tại trong một tiến trình và mất khi restart. | Dùng Redis làm bộ đếm dùng chung có thời hạn cho rate limit đăng nhập. | Ngưỡng rate limit được áp dụng nhất quán qua các instance và bộ đếm tự hết hạn. |
 | P2 | **Thiếu tài liệu kiến trúc và dữ liệu:** chưa có đầy đủ sơ đồ nghiệp vụ, ngữ cảnh, thành phần, ERD và trình tự; chưa có từ điển dữ liệu, yêu cầu phi chức năng đo được và quyết định kiến trúc. | Bổ sung tài liệu cho các luồng và mô hình dữ liệu đang hoạt động; ghi lại lý do cho quyết định ảnh hưởng cấu trúc hệ thống. | Người tiếp nhận có thể lần theo luồng chính, hiểu schema và tra cứu lý do của quyết định kiến trúc. |
 
