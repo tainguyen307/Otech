@@ -75,6 +75,13 @@ public class PostController {
         return postService.unlike(principal.getUsername(), postId);
     }
 
+    @GetMapping("/{postId}/interactions")
+    public PostInteractionResponse getPostInteractions(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID postId) {
+        return postService.getInteractions(principal == null ? null : principal.getUsername(), postId);
+    }
+
     @GetMapping("/{postId}/comments")
     public List<CommentResponse> listComments(@PathVariable UUID postId) {
         return postService.listComments(postId);
@@ -96,6 +103,14 @@ public class PostController {
             @PathVariable UUID commentId,
             @Valid @RequestBody CommentRequest request) {
         return postService.updateComment(principal.getUsername(), postId, commentId, request);
+    }
+
+    @DeleteMapping("/{postId}/comments/{commentId}")
+    public PostInteractionResponse deleteComment(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID postId,
+            @PathVariable UUID commentId) {
+        return postService.deleteComment(principal.getUsername(), postId, commentId);
     }
 
     @PutMapping("/{postId}/shares")

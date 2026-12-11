@@ -177,7 +177,7 @@ class PostServiceTest {
 
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
                 () -> postService.createComment("ada@example.com", postId,
-                        new CommentRequest("A reply", UUID.randomUUID())));
+                        new CommentRequest("A reply", UUID.randomUUID(), null)));
     }
 
     @Test
@@ -203,7 +203,55 @@ class PostServiceTest {
 
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
                 () -> postService.updateComment("ada@example.com", postId, commentId,
-                        new CommentRequest("Updated", null)));
+                        new CommentRequest("Updated", null, null)));
+        verify(commentRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteCommentHidesACommentOwnedByTheCurrentUser() {
+        UUID userId = UUID.randomUUID();
+        UUID postId = UUID.randomUUID();
+        UUID commentId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("ada@example.com");
+        user.setStatus(com.vn.otech.entity.AccountStatus.ACTIVE);
+        Post post = new Post();
+        post.setId(postId);
+        Comment comment = new Comment();
+        comment.setId(commentId);
+        comment.setUser(user);
+        comment.setPost(post);
+        when(userRepository.findByEmailIgnoreCase("ada@example.com")).thenReturn(Optional.of(user));
+        when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+
+        postService.deleteComment("ada@example.com", postId, commentId);
+
+        assertTrue(comment.isHidden());
+        verify(commentRepository).save(comment);
+    }
+
+    @Test
+    void deleteCommentRejectsACommentOwnedByAnotherUser() {
+        UUID postId = UUID.randomUUID();
+        UUID commentId = UUID.randomUUID();
+        User currentUser = new User();
+        currentUser.setId(UUID.randomUUID());
+        currentUser.setEmail("ada@example.com");
+        currentUser.setStatus(com.vn.otech.entity.AccountStatus.ACTIVE);
+        User commentAuthor = new User();
+        commentAuthor.setId(UUID.randomUUID());
+        Post post = new Post();
+        post.setId(postId);
+        Comment comment = new Comment();
+        comment.setId(commentId);
+        comment.setUser(commentAuthor);
+        comment.setPost(post);
+        when(userRepository.findByEmailIgnoreCase("ada@example.com")).thenReturn(Optional.of(currentUser));
+        when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> postService.deleteComment("ada@example.com", postId, commentId));
         verify(commentRepository, never()).save(any());
     }
 
