@@ -10,7 +10,7 @@ function buildThreads(comments) {
     if (comment) nodes.set(comment.id, { ...comment, replies: [] })
   })
 
-  comments.forEach((comment, index) => {
+  comments.forEach((comment) => {
     if (!comment) return
     const node = nodes.get(comment.id)
     const parent = comment.parentCommentId ? nodes.get(comment.parentCommentId) : null
@@ -166,7 +166,6 @@ export default function PostComments({ postId, user, onAuth, onCommentCountChang
 
     setError('')
     setIsSubmitting(true)
-    let commentWasCreated = false
     try {
       const response = await apiFetch(`/posts/${postId}/comments`, {
         method: 'POST',
@@ -174,7 +173,6 @@ export default function PostComments({ postId, user, onAuth, onCommentCountChang
       })
       if (!response.ok) throw new Error(await apiErrorMessage(response, 'Could not publish your comment.'))
       const comment = await response.json()
-      commentWasCreated = true
       setComments((current) => [...current, comment])
       setContent('')
       setReplyTo(null)
