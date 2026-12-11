@@ -181,6 +181,33 @@ class PostServiceTest {
     }
 
     @Test
+    void updateRejectsACommentFromAnotherPost() {
+        UUID postId = UUID.randomUUID();
+        UUID commentId = UUID.randomUUID();
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmail("ada@example.com");
+        user.setStatus(com.vn.otech.entity.AccountStatus.ACTIVE);
+        Post post = new Post();
+        post.setId(postId);
+        Post otherPost = new Post();
+        otherPost.setId(UUID.randomUUID());
+        Comment comment = new Comment();
+        comment.setId(commentId);
+        comment.setUser(user);
+        comment.setPost(otherPost);
+
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+        when(userRepository.findByEmailIgnoreCase("ada@example.com")).thenReturn(Optional.of(user));
+        when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> postService.updateComment("ada@example.com", postId, commentId,
+                        new CommentRequest("Updated", null)));
+        verify(commentRepository, never()).save(any());
+    }
+
+    @Test
     void likeIsIdempotentWhenTheUserAlreadyLikedThePost() {
         UUID userId = UUID.randomUUID();
         UUID postId = UUID.randomUUID();

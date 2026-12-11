@@ -1,4 +1,4 @@
-import { CornerDownRight, LoaderCircle, MessageCircle, Send, UserRound, X } from 'lucide-react'
+import { Check, CornerDownRight, LoaderCircle, MessageCircle, Pencil, Send, UserRound, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { apiErrorMessage, apiFetch } from '../lib/api'
 
@@ -14,7 +14,34 @@ function buildThreads(comments) {
   return roots
 }
 
-function CommentThread({ comment, depth, onReply }) {
+function CommentThread({ comment, depth, onReply, user, postId, onCommentUpdated, onError }) {
+  const [isEditing, setIsEditing] = useState(false)
+  const [editContent, setEditContent] = useState(comment.content)
+  const [isUpdating, setIsUpdating] = useState(false)
+  const isOwner = Boolean(user?.id && comment.authorId && String(user.id) === String(comment.authorId))
+
+  async function saveEdit(event) {
+    event.preventDefault()
+    if (!editContent.trim()) return
+
+    setIsUpdating(true)
+    onError('')
+    try {
+      const response = await apiFetch(`/posts/${postId}/comments/${comment.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ content: editContent.trim(), parentCommentId: comment.parentCommentId || null }),
+      })
+      if (!response.ok) throw new Error(await apiErrorMessage(response, 'Could not update your comment.'))
+      const updatedComment = await response.json()
+      onCommentUpdated(updatedComment)
+      setIsEditing(false)
+    } catch (requestError) {
+      onError(requestError.message || 'Could not update your comment.')
+    } finally {
+      setIsUpdating(false)
+    }
+  }
+
   return <li className="space-y-2">
     <div className="flex items-start gap-2.5">
       <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#eaf3ff] text-[#087cf5] dark:bg-slate-800">
@@ -22,12 +49,34 @@ function CommentThread({ comment, depth, onReply }) {
       </div>
       <div className="min-w-0 flex-1 rounded-xl bg-[#f5f7fa] px-3 py-2 dark:bg-slate-800">
         <p className="text-xs font-extrabold text-[#172238] dark:text-slate-100">{comment.authorName}</p>
-        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[#526078] dark:text-slate-300">{comment.content}</p>
-        <button type="button" onClick={() => onReply(comment)} className="mt-2 text-xs font-bold text-[#087cf5] hover:underline">Reply</button>
+        {isEditing ? <form onSubmit={saveEdit} className="mt-2 space-y-2">
+          <textarea
+            rows="2"
+            maxLength="2000"
+            value={editContent}
+            onChange={(event) => setEditContent(event.target.value)}
+            aria-label="Edit comment"
+            className="w-full resize-y rounded-lg border border-[#dfe6ef] bg-white px-3 py-2 text-sm outline-none focus:border-[#087cf5] dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+          />
+          <div className="flex items-center justify-end gap-1">
+            <button type="button" onClick={() => { setEditContent(comment.content); setIsEditing(false) }} disabled={isUpdating} aria-label="Cancel editing comment" className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-bold text-[#718097] hover:bg-white disabled:opacity-50 dark:hover:bg-slate-900">
+              <X size={14} /> Cancel
+            </button>
+            <button type="submit" disabled={isUpdating || !editContent.trim()} aria-label="Save comment" className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#087cf5] px-2 text-xs font-bold text-white hover:bg-[#006cdf] disabled:cursor-not-allowed disabled:opacity-50">
+              {isUpdating ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />} Save
+            </button>
+          </div>
+        </form> : <>
+          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[#526078] dark:text-slate-300">{comment.content}</p>
+          <div className="mt-2 flex items-center gap-3">
+            <button type="button" onClick={() => onReply(comment)} className="text-xs font-bold text-[#087cf5] hover:underline">Reply</button>
+            {isOwner && <button type="button" onClick={() => { setEditContent(comment.content); setIsEditing(true) }} aria-label="Edit comment" className="inline-flex items-center gap-1 text-xs font-bold text-[#718097] hover:text-[#087cf5]"><Pencil size={13} /> Edit</button>}
+          </div>
+        </>}
       </div>
     </div>
     {comment.replies.length > 0 && <ul className={`space-y-3 border-l border-[#dfe6ef] pl-3 dark:border-slate-700 ${depth < 3 ? 'ml-5' : 'ml-3'}`}>
-      {comment.replies.map((reply) => <CommentThread key={reply.id} comment={reply} depth={depth + 1} onReply={onReply} />)}
+      {comment.replies.map((reply) => <CommentThread key={reply.id} comment={reply} depth={depth + 1} onReply={onReply} user={user} postId={postId} onCommentUpdated={onCommentUpdated} onError={onError} />)}
     </ul>}
   </li>
 }
@@ -40,6 +89,10 @@ export default function PostComments({ postId, user, onAuth, onCommentAdded }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   const threads = useMemo(() => buildThreads(comments), [comments])
+
+  function updateComment(updatedComment) {
+    setComments((current) => current.map((comment) => comment.id === updatedComment.id ? updatedComment : comment))
+  }
 
   useEffect(() => {
     let active = true
@@ -86,7 +139,7 @@ export default function PostComments({ postId, user, onAuth, onCommentAdded }) {
     <div className="mb-4 flex items-center gap-2 text-sm font-bold text-[#526078] dark:text-slate-300"><MessageCircle size={16} /> Comments</div>
     {isLoading && <div className="flex items-center gap-2 py-3 text-sm text-[#718097]"><LoaderCircle size={16} className="animate-spin" /> Loading comments...</div>}
     {!isLoading && threads.length === 0 && <p className="py-2 text-sm text-[#718097] dark:text-slate-400">No comments yet. Start the conversation.</p>}
-    {!isLoading && threads.length > 0 && <ul className="mb-4 space-y-4">{threads.map((comment) => <CommentThread key={comment.id} comment={comment} depth={0} onReply={setReplyTo} />)}</ul>}
+    {!isLoading && threads.length > 0 && <ul className="mb-4 space-y-4">{threads.map((comment) => <CommentThread key={comment.id} comment={comment} depth={0} onReply={setReplyTo} user={user} postId={postId} onCommentUpdated={updateComment} onError={setError} />)}</ul>}
     {error && <p role="alert" className="mb-3 text-sm text-rose-600 dark:text-rose-300">{error}</p>}
     {replyTo && <div className="mb-2 flex items-center gap-2 text-xs text-[#718097]"><CornerDownRight size={14} /> Replying to {replyTo.authorName}<button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="rounded p-1 hover:bg-[#f5f7fa] dark:hover:bg-slate-800"><X size={13} /></button></div>}
     <form onSubmit={submit} className="flex items-end gap-2">

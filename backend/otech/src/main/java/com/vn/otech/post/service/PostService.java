@@ -159,6 +159,7 @@ public class PostService {
         comment.setPost(post);
         comment.setParentComment(parent);
         comment.setContent(request.content().trim());
+        comment.setHidden(false);
         Comment savedComment = commentRepository.save(comment);
         if (post.getAuthor() != null && !post.getAuthor().getId().equals(user.getId())) {
             notificationService.create(
@@ -168,6 +169,19 @@ public class PostService {
                     user.getFullName() + ": " + shorten(savedComment.getContent()),
                     post.getId());
         }
+        return toCommentResponse(savedComment);
+    }
+
+    @Transactional
+    public CommentResponse updateComment(String email, UUID postId, UUID commentId, CommentRequest request) {
+        findVisiblePost(postId);
+        User user = findActiveUser(email);
+        Comment comment = requireOwner(findVisibleComment(commentId), user);
+        if (comment.getPost() == null || !comment.getPost().getId().equals(postId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found");
+        }
+        comment.setContent(request.content().trim());
+        Comment savedComment = commentRepository.save(comment);
         return toCommentResponse(savedComment);
     }
 
@@ -278,11 +292,27 @@ public class PostService {
         return post;
     }
 
+    private Comment findVisibleComment(UUID commentId) {
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found"));
+        if (comment.isHidden()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found");
+        }
+        return comment;
+    }
+
     private Post requireOwner(Post post, User user) {
         if (post.getAuthor() == null || !post.getAuthor().getId().equals(user.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot manage this post");
         }
         return post;
+    }
+
+    private Comment requireOwner(Comment comment, User user) {
+        if (comment.getUser() == null || !comment.getUser().getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot manage this comment");
+        }
+        return comment;
     }
 
     private User findActiveUser(String email) {

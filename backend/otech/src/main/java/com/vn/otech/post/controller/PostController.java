@@ -89,6 +89,15 @@ public class PostController {
         return ResponseEntity.status(HttpStatus.CREATED).body(comment);
     }
 
+    @PutMapping("/{postId}/comments/{commentId}")
+    public CommentResponse updateComment(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID postId,
+            @PathVariable UUID commentId,
+            @Valid @RequestBody CommentRequest request) {
+        return postService.updateComment(principal.getUsername(), postId, commentId, request);
+    }
+
     @PutMapping("/{postId}/shares")
     public PostInteractionResponse sharePost(
             @AuthenticationPrincipal UserDetails principal,
