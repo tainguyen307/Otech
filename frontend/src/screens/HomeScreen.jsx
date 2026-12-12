@@ -110,7 +110,7 @@ export default function HomeScreen({ saved, onSave, onAuth, onOpenProfile, onMes
       if (!response.ok) throw new Error(await apiErrorMessage(response, 'Could not update your like.'))
       const engagement = await response.json()
       setPosts((current) => current.map((item) => item.id === post.id
-        ? { ...item, likes: engagement.likes, comments: engagement.comments, shares: engagement.shares, likedByCurrentUser: engagement.likedByCurrentUser }
+        ? { ...item, likes: engagement.likes, likedByCurrentUser: engagement.likedByCurrentUser }
         : item))
     } catch (requestError) {
       setActionError(requestError.message || 'Could not update your like.')
@@ -159,9 +159,9 @@ export default function HomeScreen({ saved, onSave, onAuth, onOpenProfile, onMes
     }
   }
 
-  function updateCommentCount(postId) {
+  function updateCommentCount(postId, comments) {
     setPosts((current) => current.map((item) => item.id === postId
-      ? { ...item, comments: (item.comments || 0) + 1 }
+      ? { ...item, comments }
       : item))
   }
 
@@ -210,7 +210,9 @@ export default function HomeScreen({ saved, onSave, onAuth, onOpenProfile, onMes
           onAuth={onAuth}
           onOpenProfile={onOpenProfile}
           onMessage={onMessage}
-          onCommentAdded={() => updateCommentCount(post.id)}
+          onCommentCountChange={(comments) =>
+            updateCommentCount(post.id, comments)
+          }
           user={user}
         />)}</div>}
       </section>

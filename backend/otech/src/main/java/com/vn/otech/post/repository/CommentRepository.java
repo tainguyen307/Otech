@@ -12,7 +12,12 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
     @EntityGraph(attributePaths = {"user", "parentComment"})
     List<Comment> findByPost_IdOrderByCreatedAtAsc(UUID postId);
 
+    @EntityGraph(attributePaths = {"user", "parentComment"})
+    List<Comment> findByPost_IdAndHiddenFalseOrderByCreatedAtAsc(UUID postId);
+
     long countByPost_Id(UUID postId);
+
+    long countByPost_IdAndHiddenFalse(UUID postId);
 
     @Query("select new com.vn.otech.post.repository.PostCount(c.post.id, count(c)) "
             + "from Comment c where c.post.id in :postIds group by c.post.id")

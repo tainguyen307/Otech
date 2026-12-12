@@ -10,5 +10,6 @@ public record CommentResponse(
         String authorName,
         String authorAvatar,
         String content,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        boolean hidden) {
 }

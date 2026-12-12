@@ -6,5 +6,6 @@ import java.util.UUID;
 
 public record CommentRequest(
         @NotBlank @Size(max = 2000) String content,
-        UUID parentCommentId) {
+        UUID parentCommentId,
+        Boolean hidden) {
 }

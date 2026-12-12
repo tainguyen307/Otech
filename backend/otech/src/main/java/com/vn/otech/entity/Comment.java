@@ -17,5 +17,6 @@ public class Comment {
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "post_id") private Post post;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "parent_comment_id") private Comment parentComment;
     @Column(nullable = false, columnDefinition = "TEXT") private String content;
+    @Column(name = "is_hidden") private boolean hidden;
     @CreationTimestamp @Column(name = "created_at", updatable = false) private LocalDateTime createdAt;
 }

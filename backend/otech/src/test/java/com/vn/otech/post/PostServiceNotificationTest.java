@@ -75,7 +75,8 @@ class PostServiceNotificationTest {
             return comment;
         });
 
-        var response = service().createComment(commenter.getEmail(), post.getId(), new CommentRequest("Nice find", null));
+        var response = service().createComment(
+                commenter.getEmail(), post.getId(), new CommentRequest("Nice find", null, null));
 
         assertEquals("Nice find", response.content());
         verify(notificationService).create(
