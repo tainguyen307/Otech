@@ -139,6 +139,18 @@ public class PostService {
         findVisiblePost(postId);
         return commentRepository.findByPost_IdOrderByCreatedAtAsc(postId).stream()
                 .map(this::toCommentResponse)
+                .map(comment -> comment.hidden()
+                    ? new CommentResponse(
+                            comment.id(),
+                            comment.parentCommentId(),
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            true
+                    )
+                    : comment)
                 .toList();
     }
 
@@ -148,8 +160,7 @@ public class PostService {
         Post post = findVisiblePost(postId);
         Comment parent = request.parentCommentId() == null
                 ? null
-                : commentRepository.findById(request.parentCommentId())
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found"));
+                : findVisibleComment(request.parentCommentId());
         if (parent != null && !parent.getPost().getId().equals(postId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found");
         }
@@ -159,6 +170,7 @@ public class PostService {
         comment.setPost(post);
         comment.setParentComment(parent);
         comment.setContent(request.content().trim());
+        comment.setHidden(false);
         Comment savedComment = commentRepository.save(comment);
         if (post.getAuthor() != null && !post.getAuthor().getId().equals(user.getId())) {
             notificationService.create(
@@ -169,6 +181,37 @@ public class PostService {
                     post.getId());
         }
         return toCommentResponse(savedComment);
+    }
+
+    @Transactional
+    public CommentResponse updateComment(String email, UUID postId, UUID commentId, CommentRequest request) {
+        findVisiblePost(postId);
+        User user = findActiveUser(email);
+        Comment comment = requireOwner(findVisibleComment(commentId), user);
+        if (!comment.getPost().getId().equals(postId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found");
+        }
+        comment.setContent(request.content().trim());
+        Comment savedComment = commentRepository.save(comment);
+        return toCommentResponse(savedComment);
+    }
+
+    @Transactional
+    public PostInteractionResponse deleteComment(String email, UUID postId, UUID commentId) {
+        User user = findActiveUser(email);
+        Comment comment = requireOwner(findVisibleComment(commentId), user);
+        if (!comment.getPost().getId().equals(postId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found");
+        }
+        comment.setHidden(true);
+        commentRepository.save(comment);
+        return interactions(postId, user.getId());
+    }
+
+    public PostInteractionResponse getInteractions(String email, UUID postId) {
+        User user = email == null ? null : findActiveUser(email);
+        findVisiblePost(postId);
+        return interactions(postId, user == null ? null : user.getId());
     }
 
     @Transactional
@@ -244,7 +287,7 @@ public class PostService {
                 postLikeRepository.countByPost_Id(postId),
                 commentRepository.countByPost_Id(postId),
                 postShareRepository.countByPost_Id(postId),
-                postLikeRepository.existsByUser_IdAndPost_Id(userId, postId));
+                userId != null && postLikeRepository.existsByUser_IdAndPost_Id(userId, postId));
     }
 
     private void replaceImage(Post post, String imageUrl) {
@@ -266,7 +309,8 @@ public class PostService {
                 author == null ? "Otech member" : author.getFullName(),
                 author == null || author.getAvatarUrl() == null ? "" : author.getAvatarUrl(),
                 comment.getContent(),
-                comment.getCreatedAt());
+                comment.getCreatedAt(),
+                comment.isHidden());
     }
 
     private Post findVisiblePost(UUID postId) {
@@ -278,11 +322,27 @@ public class PostService {
         return post;
     }
 
+    private Comment findVisibleComment(UUID commentId) {
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found"));
+        if (comment.isHidden() || comment.getPost() == null || comment.getPost().isHidden()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found");
+        }
+        return comment;
+    }
+
     private Post requireOwner(Post post, User user) {
         if (post.getAuthor() == null || !post.getAuthor().getId().equals(user.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot manage this post");
         }
         return post;
+    }
+
+    private Comment requireOwner(Comment comment, User user) {
+        if (comment.getUser() == null || !comment.getUser().getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot manage this comment");
+        }
+        return comment;
     }
 
     private User findActiveUser(String email) {
