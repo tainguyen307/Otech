@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, CalendarDays, ImagePlus, LoaderCircle, Plus, Search, UsersRound } from 'lucide-react'
 import PostComposer from '../components/PostComposer'
+import ReportAction from '../components/ReportAction'
 import { apiErrorMessage, apiFetch } from '../lib/api'
 
 const PAGE_SIZE = 24
@@ -445,6 +446,7 @@ export default function GroupsScreen({ groupId, initialCategoryId = '', onOpenGr
                   <button type="button" onClick={() => setEditingGroup(selectedGroup)} className="min-h-10 rounded-xl border border-slate-200 px-4 text-sm font-bold dark:border-slate-700">Edit</button>
                   <button type="button" onClick={deleteGroup} className="min-h-10 rounded-xl border border-rose-200 px-4 text-sm font-bold text-rose-700 dark:border-rose-900 dark:text-rose-300">Delete group</button>
                 </>}
+                {selectedGroup.viewerRole !== 'OWNER' && <ReportAction targetType="GROUP" targetId={selectedGroup.id} user={user} onAuth={onAuth} />}
               </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-500 dark:text-slate-400">
