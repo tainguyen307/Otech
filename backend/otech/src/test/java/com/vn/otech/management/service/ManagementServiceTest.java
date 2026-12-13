@@ -107,6 +107,80 @@ class ManagementServiceTest {
         verify(userRepository, never()).save(any(User.class));
     }
 
+    @Test
+    void managerCanResetUserPasswordAndOnlyEncodedPasswordIsPersisted() {
+        User target = user(RoleName.USER);
+        UUID userId = target.getId();
+        when(userRepository.findById(userId)).thenReturn(Optional.of(target));
+        when(passwordEncoder.encode("NewPassword1!")).thenReturn("encoded-password");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        managementService.resetUserPassword(userId, "NewPassword1!");
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        assertEquals("encoded-password", userCaptor.getValue().getPasswordHash());
+        assertEquals(AccountStatus.ACTIVE, userCaptor.getValue().getStatus());
+        verify(passwordEncoder).encode("NewPassword1!");
+    }
+
+    @Test
+    void cannotResetPasswordForMissingUser() {
+        UUID userId = UUID.randomUUID();
+        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> managementService.resetUserPassword(userId, "NewPassword1!"));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(passwordEncoder, never()).encode(any());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void cannotResetPasswordForManagementAccount() {
+        User manager = user(RoleName.MANAGER);
+        UUID userId = manager.getId();
+        when(userRepository.findById(userId)).thenReturn(Optional.of(manager));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> managementService.resetUserPassword(userId, "NewPassword1!"));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verify(passwordEncoder, never()).encode(any());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void cannotResetPasswordForDeletedUser() {
+        User deletedUser = user(RoleName.USER);
+        deletedUser.setStatus(AccountStatus.DELETED);
+        UUID userId = deletedUser.getId();
+        when(userRepository.findById(userId)).thenReturn(Optional.of(deletedUser));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> managementService.resetUserPassword(userId, "NewPassword1!"));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(passwordEncoder, never()).encode(any());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void resettingLockedUserPasswordDoesNotUnlockAccount() {
+        User lockedUser = user(RoleName.USER);
+        lockedUser.setStatus(AccountStatus.LOCKED);
+        UUID userId = lockedUser.getId();
+        when(userRepository.findById(userId)).thenReturn(Optional.of(lockedUser));
+        when(passwordEncoder.encode("NewPassword1!")).thenReturn("encoded-password");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        managementService.resetUserPassword(userId, "NewPassword1!");
+
+        assertEquals(AccountStatus.LOCKED, lockedUser.getStatus());
+        assertEquals("encoded-password", lockedUser.getPasswordHash());
+    }
+
     private User user(RoleName roleName) {
         Role role = new Role();
         role.setName(roleName);
