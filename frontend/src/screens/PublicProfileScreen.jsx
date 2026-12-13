@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, CalendarDays, LoaderCircle, MessageCircle, RefreshCw, UserPlus, UserRound, UserRoundCheck } from 'lucide-react'
+import ReportAction from '../components/ReportAction'
 import { apiErrorMessage, apiFetch } from '../lib/api'
 
 function formatJoinedAt(value) {
@@ -99,6 +100,7 @@ export default function PublicProfileScreen({ userId, currentUser, onBack, onAut
                 <button type="button" onClick={() => currentUser ? onMessage(profile.userId) : onAuth()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#e3e8f0] bg-white px-4 py-2 text-sm font-bold text-[#526177] transition hover:border-[#087cf5] hover:text-[#087cf5] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                   <MessageCircle size={16} /> Message
                 </button>
+                <ReportAction targetType="USER" targetId={profile.userId} user={currentUser} onAuth={onAuth} />
               </div>}
             </div>
             <div className="pb-6 pt-4">

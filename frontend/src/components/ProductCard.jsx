@@ -1,4 +1,5 @@
 import { MapPin, MessageCircle, Pencil, Tag } from 'lucide-react'
+import ReportAction from './ReportAction'
 
 const priceFormatter = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
@@ -14,7 +15,7 @@ const conditionLabels = {
   POOR: 'Well loved',
 }
 
-export default function ProductCard({ product, isOwner, onOpen, onEdit, onStartChat, onStatusChange, onOpenMessages }) {
+export default function ProductCard({ product, isOwner, onOpen, onEdit, onStartChat, onStatusChange, onOpenMessages, user, onAuth }) {
   const imageUrl = product.imageUrls?.[0]
   return <article className="overflow-hidden rounded-2xl border border-[#e3e8f0] bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
     <button type="button" onClick={onOpen} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#087cf5]">
@@ -43,7 +44,10 @@ export default function ProductCard({ product, isOwner, onOpen, onEdit, onStartC
         {product.status === 'SELLING'
           ? <button type="button" onClick={onOpenMessages} className="min-h-10 flex-1 rounded-xl bg-[#eaf3ff] px-3 text-xs font-bold text-[#087cf5] hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950">Confirm sale</button>
           : <button type="button" onClick={() => onStatusChange('SELLING')} className="min-h-10 flex-1 rounded-xl bg-[#eaf3ff] px-3 text-xs font-bold text-[#087cf5] hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950">Relist</button>}
-      </> : product.status === 'SELLING' && <button type="button" onClick={onStartChat} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#087cf5] px-3 text-xs font-bold text-white hover:bg-[#006cdf]"><MessageCircle size={15} />Message seller</button>}
+      </> : <div className="flex flex-1 gap-2">
+        {product.status === 'SELLING' && <button type="button" onClick={onStartChat} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#087cf5] px-3 text-xs font-bold text-white hover:bg-[#006cdf]"><MessageCircle size={15} />Message seller</button>}
+        <ReportAction targetType="PRODUCT" targetId={product.id} user={user} onAuth={onAuth} />
+      </div>}
     </div>
   </article>
 }
