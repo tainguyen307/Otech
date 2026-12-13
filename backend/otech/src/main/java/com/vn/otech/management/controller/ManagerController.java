@@ -18,6 +18,7 @@ import com.vn.otech.management.dto.ManagedProductResponse;
 import com.vn.otech.management.dto.ManagedReportResponse;
 import com.vn.otech.management.dto.ManagedUserResponse;
 import com.vn.otech.management.dto.ReportDecisionRequest;
+import com.vn.otech.management.dto.ResetUserPasswordRequest;
 import com.vn.otech.management.service.ManagementService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -25,6 +26,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.validation.annotation.Validated;
@@ -36,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -69,6 +72,13 @@ public class ManagerController {
     public ManagedUserResponse updateUserStatus(
             @PathVariable UUID userId, @Valid @RequestBody AccountStatusRequest request) {
         return managementService.updateUserStatus(userId, request.status());
+    }
+
+    @PatchMapping("/users/{userId}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetUserPassword(
+            @PathVariable UUID userId, @Valid @RequestBody ResetUserPasswordRequest request) {
+        managementService.resetUserPassword(userId, request.newPassword());
     }
 
     @GetMapping("/products")

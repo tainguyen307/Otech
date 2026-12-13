@@ -8,6 +8,7 @@ import {
   Eye,
   FileText,
   Flag,
+  KeyRound,
   LayoutDashboard,
   LoaderCircle,
   LockKeyhole,
@@ -108,6 +109,9 @@ function ManagementDashboard({ user }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [managerForm, setManagerForm] = useState({ fullName: '', email: '', password: '' })
+  const [passwordResetUser, setPasswordResetUser] = useState(null)
+  const [passwordForm, setPasswordForm] = useState({ newPassword: '', confirmPassword: '' })
+  const [passwordFormError, setPasswordFormError] = useState('')
   const [showManagerForm, setShowManagerForm] = useState(false)
   const [packageForm, setPackageForm] = useState({ code: 'POST_10', name: '10 listing credits', description: '', packageType: 'LISTING_CREDITS', price: '', listingCredits: '10', durationHours: '720', active: true })
   const [editingPackageId, setEditingPackageId] = useState('')
@@ -243,6 +247,35 @@ function ManagementDashboard({ user }) {
     }
   }
 
+  const openPasswordReset = (userItem) => {
+    setPasswordResetUser(userItem)
+    setPasswordForm({ newPassword: '', confirmPassword: '' })
+    setPasswordFormError('')
+    setError('')
+    setNotice('')
+  }
+
+  const closePasswordReset = () => {
+    setPasswordResetUser(null)
+    setPasswordForm({ newPassword: '', confirmPassword: '' })
+    setPasswordFormError('')
+  }
+
+  const handleResetUserPassword = async (event) => {
+    event.preventDefault()
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordFormError('Passwords do not match.')
+      return
+    }
+    const succeeded = await runAction(
+      `/manager/users/${passwordResetUser.id}/password`,
+      'PATCH',
+      { newPassword: passwordForm.newPassword },
+      'User password updated.',
+    )
+    if (succeeded) closePasswordReset()
+  }
+
   const saveBillingPackage = async (event) => {
     event.preventDefault()
     const body = {
@@ -294,6 +327,10 @@ function ManagementDashboard({ user }) {
     if (activeTab === 'users' && isAdmin && item.role === 'USER') return <div className="flex flex-wrap gap-2">
       <ActionButton
         disabled={actionLoading || item.status === 'DELETED'}
+        onClick={() => openPasswordReset(item)}
+      ><KeyRound size={14} aria-hidden="true" />Reset password</ActionButton>
+      <ActionButton
+        disabled={actionLoading || item.status === 'DELETED'}
         onClick={() => runAction(`/admin/users/${item.id}/role`, 'PATCH', { role: 'MANAGER' }, 'Manager role assigned.')}
       >Assign Manager</ActionButton>
       <ActionButton
@@ -324,10 +361,16 @@ function ManagementDashboard({ user }) {
       </div>
     }
     if (item.role !== 'USER') return <span className="text-xs text-slate-400">No actions available</span>
-    return <ActionButton
-      disabled={actionLoading || item.status === 'DELETED'}
-      onClick={() => runAction(`/manager/users/${item.id}/status`, 'PATCH', { status: item.status === 'LOCKED' ? 'ACTIVE' : 'LOCKED' }, item.status === 'LOCKED' ? 'User account unlocked.' : 'User account locked.')}
-    ><LockKeyhole size={14} aria-hidden="true" />{item.status === 'LOCKED' ? 'Unlock' : 'Lock'}</ActionButton>
+    return <div className="flex flex-wrap gap-2">
+      <ActionButton
+        disabled={actionLoading || item.status === 'DELETED'}
+        onClick={() => openPasswordReset(item)}
+      ><KeyRound size={14} aria-hidden="true" />Reset password</ActionButton>
+      <ActionButton
+        disabled={actionLoading || item.status === 'DELETED'}
+        onClick={() => runAction(`/manager/users/${item.id}/status`, 'PATCH', { status: item.status === 'LOCKED' ? 'ACTIVE' : 'LOCKED' }, item.status === 'LOCKED' ? 'User account unlocked.' : 'User account locked.')}
+      ><LockKeyhole size={14} aria-hidden="true" />{item.status === 'LOCKED' ? 'Unlock' : 'Lock'}</ActionButton>
+    </div>
   }
 
   const renderRows = () => {
@@ -528,6 +571,61 @@ function ManagementDashboard({ user }) {
 
       {error && <div role="alert" className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}><X size={17} /></button></div>}
       {notice && <div role="status" aria-live="polite" className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300"><span>{notice}</span><button aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={17} /></button></div>}
+      {passwordResetUser && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+        <form
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="password-reset-title"
+          aria-describedby="password-reset-help"
+          onSubmit={handleResetUserPassword}
+          className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900"
+        >
+          <h2 id="password-reset-title" className="text-lg font-extrabold">Reset user password</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Set a new sign-in password for {passwordResetUser.email}.</p>
+          <label className="mt-5 block text-xs font-bold text-slate-600 dark:text-slate-300">
+            New password
+            <input
+              required
+              type="password"
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
+              value={passwordForm.newPassword}
+              onChange={(event) => {
+                setPasswordForm({ ...passwordForm, newPassword: event.target.value })
+                setPasswordFormError('')
+              }}
+              className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal dark:border-slate-700 dark:bg-slate-950"
+            />
+          </label>
+          <p id="password-reset-help" className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            Use at least 8 characters, including uppercase and lowercase letters, a number, and a special character.
+          </p>
+          <label className="mt-4 block text-xs font-bold text-slate-600 dark:text-slate-300">
+            Confirm new password
+            <input
+              required
+              type="password"
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
+              value={passwordForm.confirmPassword}
+              onChange={(event) => {
+                setPasswordForm({ ...passwordForm, confirmPassword: event.target.value })
+                setPasswordFormError('')
+              }}
+              className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal dark:border-slate-700 dark:bg-slate-950"
+            />
+          </label>
+          {(passwordFormError || error) && <p role="alert" className="mt-3 text-sm text-rose-700 dark:text-rose-300">{passwordFormError || error}</p>}
+          <div className="mt-6 flex justify-end gap-2">
+            <ActionButton disabled={actionLoading} onClick={closePasswordReset}>Cancel</ActionButton>
+            <button disabled={actionLoading} className="min-h-10 rounded-lg bg-blue-600 px-4 text-sm font-bold text-white disabled:opacity-50">
+              {actionLoading ? 'Updating…' : 'Set new password'}
+            </button>
+          </div>
+        </form>
+      </div>}
 
       {activeTab === 'overview' ? <>
         <section aria-label="Management statistics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -167,6 +167,42 @@
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-pmd-plugin</artifactId>
+				<version>3.27.0</version>
+				<configuration>
+					<targetJdk>${java.version}</targetJdk>
+					<includeTests>false</includeTests>
+					<minimumTokens>100</minimumTokens>
+					<printFailingErrors>true</printFailingErrors>
+				</configuration>
+				<executions>
+					<execution>
+						<id>pmd-analysis</id>
+						<phase>verify</phase>
+						<configuration>
+							<failOnViolation>false</failOnViolation>
+						</configuration>
+						<goals>
+							<goal>pmd</goal>
+							<goal>check</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>cpd-analysis</id>
+						<phase>verify</phase>
+						<configuration>
+							<minimumTokens>100</minimumTokens>
+							<failOnViolation>true</failOnViolation>
+						</configuration>
+						<goals>
+							<goal>cpd</goal>
+							<goal>cpd-check</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<executions>
 					<execution>

@@ -199,6 +199,18 @@ public class ManagementService {
     }
 
     @Transactional
+    public void resetUserPassword(UUID userId, String newPassword) {
+        User user = findUser(userId);
+        requireRole(user, RoleName.USER);
+        if (user.getStatus() == AccountStatus.DELETED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Deleted accounts cannot have their password reset");
+        }
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+    }
+
+    @Transactional
     public ManagedProductResponse updateProductVisibility(UUID productId, boolean hidden) {
         Product product = productRepository.findWithSellerAndCategoryById(productId)
                 .orElseThrow(() -> notFound("Product"));

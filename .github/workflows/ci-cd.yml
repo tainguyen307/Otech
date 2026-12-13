@@ -70,7 +70,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: SpotBugs
+      - name: SpotBugs, PMD, and CPD
         working-directory: backend/otech
         run: |
           chmod +x mvnw
