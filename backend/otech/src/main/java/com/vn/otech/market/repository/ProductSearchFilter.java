@@ -13,7 +13,7 @@ public record ProductSearchFilter(
         BigDecimal maxPrice,
         ProductCondition condition,
         String location,
-        ProductStatus status,
+        Boolean statusIncludeSold,
         String sort,
         String cursor,
         int limit) {

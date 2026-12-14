@@ -77,7 +77,7 @@ public class ProductService {
     }
 
     public ProductPageResponse search(String search, UUID categoryId, BigDecimal minPrice, BigDecimal maxPrice,
-                                      ProductCondition condition, String location, ProductStatus status,
+                                      ProductCondition condition, String location, Boolean statusIncludeSold,
                                       String sort, String cursor, int limit) {
         if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Minimum price cannot exceed maximum price");
@@ -89,13 +89,9 @@ public class ProductService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Page size must be between 1 and " + MAX_PAGE_SIZE);
         }
-        ProductStatus visibleStatus = status == null ? ProductStatus.SELLING : status;
-        if (visibleStatus == ProductStatus.HIDDEN) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hidden listings are not publicly searchable");
-        }
         ProductSearchFilter filter = new ProductSearchFilter(
                 clean(search), categoryId, null, minPrice, maxPrice, condition, clean(location),
-                visibleStatus, sort == null ? "newest" : sort, cursor, limit);
+                statusIncludeSold, sort == null ? "newest" : sort, cursor, limit);
         return search(filter);
     }
 

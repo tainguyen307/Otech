@@ -2,6 +2,7 @@ package com.vn.otech.market;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -64,13 +65,11 @@ class ProductServiceTest {
         assertNotNull(response.nextCursor());
         ArgumentCaptor<ProductSearchFilter> filter = ArgumentCaptor.forClass(ProductSearchFilter.class);
         verify(productRepository).search(filter.capture());
-        assertEquals(ProductStatus.SELLING, filter.getValue().status());
+        assertNull(filter.getValue().statusIncludeSold());
     }
 
     @Test
-    void searchRejectsHiddenStatusAndInvertedPriceRange() {
-        assertThrows(ResponseStatusException.class, () -> productService.search(
-                null, null, null, null, null, null, ProductStatus.HIDDEN, "newest", null, 24));
+    void searchRejectsInvertedPriceRange() {
         assertThrows(ResponseStatusException.class, () -> productService.search(
                 null, null, BigDecimal.TEN, BigDecimal.ONE, null, null, null, "newest", null, 24));
     }
@@ -108,12 +107,12 @@ class ProductServiceTest {
         when(productImageRepository.findByProductIdInOrderByDisplayOrderAsc(any())).thenReturn(List.of());
 
         ProductPageResponse response = productService.search(
-                null, null, null, null, null, null, ProductStatus.SOLD, "newest", null, 24);
+                null, null, null, null, null, null, true, "newest", null, 24);
 
         assertEquals(ProductStatus.SOLD, response.items().getFirst().status());
         ArgumentCaptor<ProductSearchFilter> filter = ArgumentCaptor.forClass(ProductSearchFilter.class);
         verify(productRepository).search(filter.capture());
-        assertEquals(ProductStatus.SOLD, filter.getValue().status());
+        assertTrue(filter.getValue().statusIncludeSold());
 
         when(productRepository.findWithSellerAndCategoryById(soldProduct.getId()))
                 .thenReturn(Optional.of(soldProduct));

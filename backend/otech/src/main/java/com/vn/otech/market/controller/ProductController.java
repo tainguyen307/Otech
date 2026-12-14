@@ -63,12 +63,12 @@ public class ProductController {
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) ProductCondition condition,
             @RequestParam(required = false) @Size(max = 120) String location,
-            @RequestParam(required = false) ProductStatus status,
+            @RequestParam(required = false) Boolean statusIncludeSold,
             @RequestParam(defaultValue = "newest") @Size(max = 20) String sort,
             @RequestParam(required = false) @Size(max = 256) String cursor,
             @RequestParam(defaultValue = "24") @Min(1) @Max(48) int limit) {
         return productService.search(search, categoryId, minPrice, maxPrice, condition, location,
-                status, sort, cursor, limit);
+                statusIncludeSold, sort, cursor, limit);
     }
 
     @GetMapping("/products/{productId}")
