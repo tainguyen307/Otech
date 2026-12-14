@@ -13,7 +13,6 @@ import com.vn.otech.entity.ReportTargetType;
 import com.vn.otech.entity.Role;
 import com.vn.otech.entity.RoleName;
 import com.vn.otech.entity.User;
-import com.vn.otech.management.dto.ChangeUserRoleRequest;
 import com.vn.otech.management.dto.CreateManagerRequest;
 import com.vn.otech.management.dto.ManagementDashboardSummary;
 import com.vn.otech.management.dto.ManagementPage;

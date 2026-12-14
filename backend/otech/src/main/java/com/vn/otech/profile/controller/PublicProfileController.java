@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/profiles")
+@RequestMapping("/api/profiles/{userId}")
 public class PublicProfileController {
     private final PublicProfileService publicProfileService;
 
@@ -23,20 +23,20 @@ public class PublicProfileController {
         this.publicProfileService = publicProfileService;
     }
 
-    @GetMapping("/{userId}")
+    @GetMapping
     public PublicProfileResponse getProfile(
             @PathVariable UUID userId,
             @AuthenticationPrincipal UserDetails principal) {
         return publicProfileService.getProfile(userId, principal == null ? null : principal.getUsername());
     }
 
-    @PostMapping("/{userId}/follow")
+    @PostMapping("/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void follow(@AuthenticationPrincipal UserDetails principal, @PathVariable UUID userId) {
         publicProfileService.follow(principal.getUsername(), userId);
     }
 
-    @DeleteMapping("/{userId}/follow")
+    @DeleteMapping("/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unfollow(@AuthenticationPrincipal UserDetails principal, @PathVariable UUID userId) {
         publicProfileService.unfollow(principal.getUsername(), userId);

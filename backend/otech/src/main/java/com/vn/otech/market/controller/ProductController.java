@@ -1,14 +1,12 @@
 package com.vn.otech.market.controller;
 
 import com.vn.otech.entity.ProductCondition;
-import com.vn.otech.entity.ProductStatus;
 import com.vn.otech.market.dto.CategoryResponse;
 import com.vn.otech.market.dto.ProductImageUploadResponse;
 import com.vn.otech.market.dto.ProductPageResponse;
 import com.vn.otech.market.dto.ProductRequest;
 import com.vn.otech.market.dto.ProductResponse;
 import com.vn.otech.market.dto.ProductStatusRequest;
-import com.vn.otech.market.dto.ProductReviewRequest;
 import com.vn.otech.market.dto.ProductReviewsResponse;
 import com.vn.otech.market.service.ProductService;
 import com.vn.otech.market.service.ProductTransactionService;
