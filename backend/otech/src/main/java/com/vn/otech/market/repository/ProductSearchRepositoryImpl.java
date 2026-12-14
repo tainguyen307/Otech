@@ -47,6 +47,9 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
         product.fetch("category", JoinType.LEFT);
 
         List<Predicate> predicates = new ArrayList<>();
+        if (filter.featured()) {
+            predicates.add(builder.greaterThan(product.get("boostedUntil"), LocalDateTime.now()));
+        }
         if (Boolean.TRUE.equals(filter.statusIncludeSold())) {
             predicates.add(product.get("status").in(ProductStatus.SELLING, ProductStatus.SOLD));
         } else {

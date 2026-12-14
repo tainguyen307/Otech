@@ -91,8 +91,19 @@ public class ProductService {
         }
         ProductSearchFilter filter = new ProductSearchFilter(
                 clean(search), categoryId, null, minPrice, maxPrice, condition, clean(location),
-                statusIncludeSold, sort == null ? "newest" : sort, cursor, limit);
+                statusIncludeSold, sort == null ? "newest" : sort, cursor, limit, false);
         return search(filter);
+    }
+
+    public List<ProductResponse> listFeatured(String search, UUID categoryId, BigDecimal minPrice, BigDecimal maxPrice,
+                                      ProductCondition condition, String location, Boolean statusIncludeSold,
+                                      String sort, String cursor, int limit) {
+        ProductSearchFilter filter = new ProductSearchFilter(
+                clean(search), categoryId, null, minPrice, maxPrice, condition, clean(location),
+                statusIncludeSold, sort == null ? "newest" : sort, cursor, limit < 0 ? -1 : limit - 1, true);
+        List<Product> products = productRepository.search(filter);
+        Map<UUID, List<String>> images = loadImages(products);
+        return products.stream().map(product -> toResponse(product, images)).toList();
     }
 
     public ProductPageResponse listMyProducts(String email, String cursor, int limit) {
@@ -103,7 +114,7 @@ public class ProductService {
         User seller = findActiveUser(email);
         return search(new ProductSearchFilter(
                 null, null, seller.getId(), null, null, null, null, null,
-                "newest", cursor, limit));
+                "newest", cursor, limit, false));
     }
 
     private ProductPageResponse search(ProductSearchFilter filter) {
@@ -125,16 +136,6 @@ public class ProductService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found");
         }
         return toResponse(product, loadImages(List.of(product)));
-    }
-
-    public List<ProductResponse> listFeatured(UUID categoryId) {
-        List<Product> products = categoryId == null
-                ? productRepository.findByStatusAndBoostedUntilAfterOrderByBoostedUntilDescCreatedAtDesc(
-                        ProductStatus.SELLING, billingClock.now(), PageRequest.of(0, 8))
-                : productRepository.findByStatusAndBoostedUntilAfterAndCategory_IdOrderByBoostedUntilDescCreatedAtDesc(
-                        ProductStatus.SELLING, billingClock.now(), categoryId, PageRequest.of(0, 8));
-        Map<UUID, List<String>> images = loadImages(products);
-        return products.stream().map(product -> toResponse(product, images)).toList();
     }
 
     @Transactional

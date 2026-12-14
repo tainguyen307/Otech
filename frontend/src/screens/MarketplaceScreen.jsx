@@ -307,7 +307,6 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
   const activeReviewsError = reviewsError && reviewsError.productId === selectedProduct?.id ? reviewsError.message : ''
   const featuredProductIds = new Set(featuredProducts.map((product) => product.id))
   const hasFeaturedListings = view === 'browse'
-    && appliedFilters.statusIncludeSold === false
     && featuredProducts.length > 0
   const visibleProducts = view === 'browse' && appliedFilters.statusIncludeSold === false
     ? products.filter((product) => !featuredProductIds.has(product.id))
@@ -352,7 +351,7 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
       {showForm && user && <div className="mb-7"><ProductForm key={editingProduct?.id || 'new'} product={editingProduct} categories={categories} isSaving={isSaving} onSave={saveProduct} onCancel={() => { setShowForm(false); setEditingProduct(null) }} /></div>}
       {actionError && <div role="alert" className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"><span>{actionError}</span><button onClick={() => setActionError('')} aria-label="Dismiss error" className="rounded-lg p-1 hover:bg-rose-100 dark:hover:bg-rose-900"><X size={16} /></button></div>}
 
-      {view === 'browse' && appliedFilters.statusIncludeSold === false && (featuredProducts.length > 0 || featuredError) && <section aria-labelledby="featured-listings-title" className="mb-8">
+      {view === 'browse' && (featuredProducts.length > 0 || featuredError) && <section aria-labelledby="featured-listings-title" className="mb-8">
         <div className="mb-3 flex items-center gap-2"><Zap size={17} className="text-[#087cf5]" /><h2 id="featured-listings-title" className="text-lg font-extrabold text-[#172238] dark:text-white">Featured listings</h2></div>
         {featuredError && <p role="alert" className="mb-3 text-sm text-rose-700 dark:text-rose-300">{featuredError}</p>}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{featuredProducts.map((product) => <ProductCard key={`featured-${product.id}`} product={product} isOwner={isOwner(product)} user={user} onAuth={onAuth} onOpen={() => { setGalleryIndex(0); setSelectedProduct(product) }} onEdit={() => { setSelectedProduct(null); setEditingProduct(product); setShowForm(true) }} onOpenMessages={() => openProductMessages(product)} onStartChat={() => startChat(product)} onStatusChange={(status) => updateStatus(product, status)} />)}</div>
