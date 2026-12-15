@@ -104,28 +104,31 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
   }, [selectedProduct])
 
   useEffect(() => {
-    if (view !== 'browse' || appliedFilters.statusIncludeSold !== false) return undefined
+    if (view !== 'browse') return undefined
     const controller = new AbortController()
-    const params = new URLSearchParams()
-    if (appliedFilters.categoryId) params.set('categoryId', appliedFilters.categoryId)
-    apiFetch(`/products/featured${params.size ? `?${params}` : ''}`, { signal: controller.signal })
-      .then(async (response) => {
+    async function loadFeatured() {
+      setFeaturedError('')
+      try {
+        const params = new URLSearchParams()
+        Object.entries(appliedFilters).forEach(([key, value]) => {
+            if (value !== '' && value != null) params.set(key, value)
+        })
+        const response = await apiFetch(`/products/featured?${params.toString()}`, { signal: controller.signal })
         if (!response.ok) throw new Error(await apiErrorMessage(response, 'Could not load featured listings.'))
-        return response.json()
-      })
-      .then((items) => {
+        const items = await response.json()
         if (!controller.signal.aborted) {
           setFeaturedProducts(Array.isArray(items) ? items : [])
           setFeaturedError('')
         }
-      })
-      .catch((requestError) => {
+      } catch (requestError) {
         if (requestError.name !== 'AbortError' && !controller.signal.aborted) {
           setFeaturedError(requestError.message || 'Could not load featured listings.')
         }
-      })
+      }
+    }
+    loadFeatured()
     return () => controller.abort()
-  }, [appliedFilters.categoryId, appliedFilters.statusIncludeSold, view, refreshKey])
+  }, [appliedFilters, view, refreshKey])
 
   useEffect(() => {
     if (!selectedProduct) return undefined
@@ -308,7 +311,7 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
   const featuredProductIds = new Set(featuredProducts.map((product) => product.id))
   const hasFeaturedListings = view === 'browse'
     && featuredProducts.length > 0
-  const visibleProducts = view === 'browse' && appliedFilters.statusIncludeSold === false
+  const visibleProducts = view === 'browse'
     ? products.filter((product) => !featuredProductIds.has(product.id))
     : products
 
