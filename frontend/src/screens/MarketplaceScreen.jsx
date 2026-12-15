@@ -67,7 +67,7 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
       setHasMore(false)
       try {
         if (view === 'mine') {
-          const response = await apiFetch('/user/products?limit=24', { signal: controller.signal })
+          const response = await apiFetch('/user/products', { signal: controller.signal })
           if (!response.ok) throw new Error(await apiErrorMessage(response, 'Could not load your listings.'))
           const body = await response.json()
           setProducts(Array.isArray(body.items) ? body.items : [])
@@ -78,7 +78,6 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
           Object.entries(appliedFilters).forEach(([key, value]) => {
             if (value !== '' && value != null) params.set(key, value)
           })
-          params.set('limit', '24')
           const response = await apiFetch(`/products?${params.toString()}`, { signal: controller.signal })
           if (!response.ok) throw new Error(await apiErrorMessage(response, 'Could not load listings.'))
           const body = await response.json()
@@ -161,7 +160,6 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
       Object.entries(appliedFilters).forEach(([key, value]) => {
         if (value !== '' && value != null) params.set(key, value)
       })
-      params.set('limit', '24')
       params.set('cursor', nextCursor)
       const endpoint = view === 'mine' ? '/user/products' : '/products'
       const response = await apiFetch(`${endpoint}?${params.toString()}`)

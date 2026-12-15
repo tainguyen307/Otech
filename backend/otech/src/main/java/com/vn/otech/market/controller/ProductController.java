@@ -8,6 +8,7 @@ import com.vn.otech.market.dto.ProductRequest;
 import com.vn.otech.market.dto.ProductResponse;
 import com.vn.otech.market.dto.ProductStatusRequest;
 import com.vn.otech.market.dto.ProductReviewsResponse;
+import com.vn.otech.market.dto.ProductSearchRequest;
 import com.vn.otech.market.service.ProductService;
 import com.vn.otech.market.service.ProductTransactionService;
 import jakarta.validation.Valid;
@@ -25,6 +26,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,19 +56,12 @@ public class ProductController {
     }
 
     @GetMapping("/products")
-    public ProductPageResponse search(
-            @RequestParam(required = false) @Size(max = 120) String search,
-            @RequestParam(required = false) UUID categoryId,
-            @RequestParam(required = false) BigDecimal minPrice,
-            @RequestParam(required = false) BigDecimal maxPrice,
-            @RequestParam(required = false) ProductCondition condition,
-            @RequestParam(required = false) @Size(max = 120) String location,
-            @RequestParam(required = false) Boolean statusIncludeSold,
-            @RequestParam(defaultValue = "newest") @Size(max = 20) String sort,
-            @RequestParam(required = false) @Size(max = 256) String cursor,
-            @RequestParam(defaultValue = "24") @Min(1) @Max(48) int limit) {
-        return productService.search(search, categoryId, minPrice, maxPrice, condition, location,
-                statusIncludeSold, sort, cursor, limit);
+    public ProductPageResponse search(@Valid @ModelAttribute ProductSearchRequest request) {
+        if (request.getLimit() == null) {
+            request.setLimit(24);
+        }
+        return productService.search(request.getSearch(), request.getCategoryId(), request.getMinPrice(), request.getMaxPrice(), request.getCondition(), request.getLocation(),
+                request.getStatusIncludeSold(), request.getSort(), request.getCursor(), request.getLimit());
     }
 
     @GetMapping("/products/{productId}")
@@ -75,19 +70,12 @@ public class ProductController {
     }
 
     @GetMapping("/products/featured")
-    public List<ProductResponse> featuredProducts(
-            @RequestParam(required = false) @Size(max = 120) String search,
-            @RequestParam(required = false) UUID categoryId,
-            @RequestParam(required = false) BigDecimal minPrice,
-            @RequestParam(required = false) BigDecimal maxPrice,
-            @RequestParam(required = false) ProductCondition condition,
-            @RequestParam(required = false) @Size(max = 120) String location,
-            @RequestParam(required = false) Boolean statusIncludeSold,
-            @RequestParam(defaultValue = "newest") @Size(max = 20) String sort,
-            @RequestParam(required = false) @Size(max = 256) String cursor,
-            @RequestParam(defaultValue = "3") @Min(1) @Max(48) int limit) {
-        return productService.listFeatured(search, categoryId, minPrice, maxPrice, condition, location,
-                statusIncludeSold, sort, cursor, limit);
+    public List<ProductResponse> featuredProducts(@Valid @ModelAttribute ProductSearchRequest request) {
+        if (request.getLimit() == null) {
+            request.setLimit(3);
+        }
+        return productService.listFeatured(request.getSearch(), request.getCategoryId(), request.getMinPrice(), request.getMaxPrice(), request.getCondition(), request.getLocation(),
+                request.getStatusIncludeSold(), request.getSort(), request.getCursor(), request.getLimit());
     }
 
     @GetMapping("/products/{productId}/reviews")

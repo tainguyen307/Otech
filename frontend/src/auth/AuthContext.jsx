@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AuthContext } from './authContext'
+import { apiFetch } from '../lib/api'
 
 function readUser() {
   try {
@@ -29,10 +30,16 @@ export function AuthProvider({ children }) {
     setUser(nextUser)
   }
 
-  const signOut = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    setUser(null)
+  const signOut = async () => {
+    try {
+      await apiFetch('/auth/logout', { method: 'POST' })
+    } catch (error) {
+      console.error('Error during sign out:', error)
+    } finally {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      setUser(null)
+    }
   }
 
   const updateUser = (profile) => {
