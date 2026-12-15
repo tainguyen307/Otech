@@ -1,6 +1,8 @@
 package com.vn.otech.market.repository;
 
 import com.vn.otech.entity.Product;
+import com.vn.otech.entity.ProductStatus;
+
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -45,8 +47,13 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
         product.fetch("category", JoinType.LEFT);
 
         List<Predicate> predicates = new ArrayList<>();
-        if (filter.status() != null) {
-            predicates.add(builder.equal(product.get("status"), filter.status()));
+        if (filter.featured()) {
+            predicates.add(builder.greaterThan(product.get("boostedUntil"), LocalDateTime.now()));
+        }
+        if (Boolean.TRUE.equals(filter.statusIncludeSold())) {
+            predicates.add(product.get("status").in(ProductStatus.SELLING, ProductStatus.SOLD));
+        } else {
+            predicates.add(builder.equal(product.get("status"), ProductStatus.SELLING));
         }
         if (filter.categoryId() != null) {
             predicates.add(builder.equal(product.get("category").get("id"), filter.categoryId()));

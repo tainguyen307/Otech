@@ -23,8 +23,8 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
   const [featuredError, setFeaturedError] = useState('')
   const [categoriesError, setCategoriesError] = useState('')
   const [view, setView] = useState('browse')
-  const [filters, setFilters] = useState(() => ({ search: '', categoryId: initialCategoryId, minPrice: '', maxPrice: '', condition: '', location: '', sort: 'newest', status: 'SELLING' }))
-  const [appliedFilters, setAppliedFilters] = useState(() => ({ search: '', categoryId: initialCategoryId, minPrice: '', maxPrice: '', condition: '', location: '', sort: 'newest', status: 'SELLING' }))
+  const [filters, setFilters] = useState(() => ({ search: '', categoryId: initialCategoryId, minPrice: '', maxPrice: '', condition: '', location: '', sort: 'newest', statusIncludeSold: false }))
+  const [appliedFilters, setAppliedFilters] = useState(() => ({ search: '', categoryId: initialCategoryId, minPrice: '', maxPrice: '', condition: '', location: '', sort: 'newest', statusIncludeSold: false }))
   const [nextCursor, setNextCursor] = useState(null)
   const [hasMore, setHasMore] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState(null)
@@ -67,7 +67,7 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
       setHasMore(false)
       try {
         if (view === 'mine') {
-          const response = await apiFetch('/user/products?limit=24', { signal: controller.signal })
+          const response = await apiFetch('/user/products', { signal: controller.signal })
           if (!response.ok) throw new Error(await apiErrorMessage(response, 'Could not load your listings.'))
           const body = await response.json()
           setProducts(Array.isArray(body.items) ? body.items : [])
@@ -78,7 +78,6 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
           Object.entries(appliedFilters).forEach(([key, value]) => {
             if (value !== '' && value != null) params.set(key, value)
           })
-          params.set('limit', '24')
           const response = await apiFetch(`/products?${params.toString()}`, { signal: controller.signal })
           if (!response.ok) throw new Error(await apiErrorMessage(response, 'Could not load listings.'))
           const body = await response.json()
@@ -104,28 +103,31 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
   }, [selectedProduct])
 
   useEffect(() => {
-    if (view !== 'browse' || appliedFilters.status !== 'SELLING') return undefined
+    if (view !== 'browse') return undefined
     const controller = new AbortController()
-    const params = new URLSearchParams()
-    if (appliedFilters.categoryId) params.set('categoryId', appliedFilters.categoryId)
-    apiFetch(`/products/featured${params.size ? `?${params}` : ''}`, { signal: controller.signal })
-      .then(async (response) => {
+    async function loadFeatured() {
+      setFeaturedError('')
+      try {
+        const params = new URLSearchParams()
+        Object.entries(appliedFilters).forEach(([key, value]) => {
+            if (value !== '' && value != null) params.set(key, value)
+        })
+        const response = await apiFetch(`/products/featured?${params.toString()}`, { signal: controller.signal })
         if (!response.ok) throw new Error(await apiErrorMessage(response, 'Could not load featured listings.'))
-        return response.json()
-      })
-      .then((items) => {
+        const items = await response.json()
         if (!controller.signal.aborted) {
           setFeaturedProducts(Array.isArray(items) ? items : [])
           setFeaturedError('')
         }
-      })
-      .catch((requestError) => {
+      } catch (requestError) {
         if (requestError.name !== 'AbortError' && !controller.signal.aborted) {
           setFeaturedError(requestError.message || 'Could not load featured listings.')
         }
-      })
+      }
+    }
+    loadFeatured()
     return () => controller.abort()
-  }, [appliedFilters.categoryId, appliedFilters.status, view, refreshKey])
+  }, [appliedFilters, view, refreshKey])
 
   useEffect(() => {
     if (!selectedProduct) return undefined
@@ -158,7 +160,6 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
       Object.entries(appliedFilters).forEach(([key, value]) => {
         if (value !== '' && value != null) params.set(key, value)
       })
-      params.set('limit', '24')
       params.set('cursor', nextCursor)
       const endpoint = view === 'mine' ? '/user/products' : '/products'
       const response = await apiFetch(`${endpoint}?${params.toString()}`)
@@ -292,7 +293,7 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
   }
 
   function resetFilters() {
-    const emptyFilters = { search: '', categoryId: '', minPrice: '', maxPrice: '', condition: '', location: '', sort: 'newest', status: 'SELLING' }
+    const emptyFilters = { search: '', categoryId: '', minPrice: '', maxPrice: '', condition: '', location: '', sort: 'newest', statusIncludeSold: false }
     setFilters(emptyFilters)
     setAppliedFilters(emptyFilters)
     const url = new URL(window.location.href)
@@ -307,9 +308,8 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
   const activeReviewsError = reviewsError && reviewsError.productId === selectedProduct?.id ? reviewsError.message : ''
   const featuredProductIds = new Set(featuredProducts.map((product) => product.id))
   const hasFeaturedListings = view === 'browse'
-    && appliedFilters.status === 'SELLING'
     && featuredProducts.length > 0
-  const visibleProducts = view === 'browse' && appliedFilters.status === 'SELLING'
+  const visibleProducts = view === 'browse'
     ? products.filter((product) => !featuredProductIds.has(product.id))
     : products
 
@@ -340,7 +340,7 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
           <label className="relative"><span className="sr-only">Sort listings</span><ArrowDownWideNarrow size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9aa6b8]" /><select value={filters.sort} onChange={(event) => setFilters((current) => ({ ...current, sort: event.target.value }))} className="h-11 w-full appearance-none rounded-xl border border-[#dfe6ef] bg-white pl-9 pr-3 text-sm text-[#526078] outline-none focus:border-[#087cf5] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option></select></label>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#718097] dark:text-slate-400"><input type="checkbox" checked={filters.status === 'SOLD'} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.checked ? 'SOLD' : 'SELLING' }))} className="h-4 w-4 accent-[#087cf5]" />Include sold items</label>
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#718097] dark:text-slate-400"><input type="checkbox" checked={filters.statusIncludeSold === true} onChange={(event) => setFilters((current) => ({ ...current, statusIncludeSold: event.target.checked ? true : false }))} className="h-4 w-4 accent-[#087cf5]" />Include sold items</label>
           <div className="ml-auto flex gap-2">
             <button type="button" onClick={resetFilters} className="min-h-10 rounded-xl px-3 text-xs font-bold text-[#718097] hover:bg-[#f5f7fa] dark:text-slate-400 dark:hover:bg-slate-800">Reset</button>
             <button type="submit" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172238] px-4 text-xs font-bold text-white hover:bg-[#263754] dark:bg-slate-700 dark:hover:bg-slate-600"><Search size={14} />Apply filters</button>
@@ -352,7 +352,7 @@ export default function MarketplaceScreen({ user, onAuth, onStartConversation, o
       {showForm && user && <div className="mb-7"><ProductForm key={editingProduct?.id || 'new'} product={editingProduct} categories={categories} isSaving={isSaving} onSave={saveProduct} onCancel={() => { setShowForm(false); setEditingProduct(null) }} /></div>}
       {actionError && <div role="alert" className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"><span>{actionError}</span><button onClick={() => setActionError('')} aria-label="Dismiss error" className="rounded-lg p-1 hover:bg-rose-100 dark:hover:bg-rose-900"><X size={16} /></button></div>}
 
-      {view === 'browse' && appliedFilters.status === 'SELLING' && (featuredProducts.length > 0 || featuredError) && <section aria-labelledby="featured-listings-title" className="mb-8">
+      {view === 'browse' && (featuredProducts.length > 0 || featuredError) && <section aria-labelledby="featured-listings-title" className="mb-8">
         <div className="mb-3 flex items-center gap-2"><Zap size={17} className="text-[#087cf5]" /><h2 id="featured-listings-title" className="text-lg font-extrabold text-[#172238] dark:text-white">Featured listings</h2></div>
         {featuredError && <p role="alert" className="mb-3 text-sm text-rose-700 dark:text-rose-300">{featuredError}</p>}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{featuredProducts.map((product) => <ProductCard key={`featured-${product.id}`} product={product} isOwner={isOwner(product)} user={user} onAuth={onAuth} onOpen={() => { setGalleryIndex(0); setSelectedProduct(product) }} onEdit={() => { setSelectedProduct(null); setEditingProduct(product); setShowForm(true) }} onOpenMessages={() => openProductMessages(product)} onStartChat={() => startChat(product)} onStatusChange={(status) => updateStatus(product, status)} />)}</div>
