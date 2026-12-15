@@ -1,14 +1,12 @@
 package com.vn.otech.market.controller;
 
 import com.vn.otech.entity.ProductCondition;
-import com.vn.otech.entity.ProductStatus;
 import com.vn.otech.market.dto.CategoryResponse;
 import com.vn.otech.market.dto.ProductImageUploadResponse;
 import com.vn.otech.market.dto.ProductPageResponse;
 import com.vn.otech.market.dto.ProductRequest;
 import com.vn.otech.market.dto.ProductResponse;
 import com.vn.otech.market.dto.ProductStatusRequest;
-import com.vn.otech.market.dto.ProductReviewRequest;
 import com.vn.otech.market.dto.ProductReviewsResponse;
 import com.vn.otech.market.service.ProductService;
 import com.vn.otech.market.service.ProductTransactionService;
@@ -63,12 +61,12 @@ public class ProductController {
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) ProductCondition condition,
             @RequestParam(required = false) @Size(max = 120) String location,
-            @RequestParam(required = false) ProductStatus status,
+            @RequestParam(required = false) Boolean statusIncludeSold,
             @RequestParam(defaultValue = "newest") @Size(max = 20) String sort,
             @RequestParam(required = false) @Size(max = 256) String cursor,
             @RequestParam(defaultValue = "24") @Min(1) @Max(48) int limit) {
         return productService.search(search, categoryId, minPrice, maxPrice, condition, location,
-                status, sort, cursor, limit);
+                statusIncludeSold, sort, cursor, limit);
     }
 
     @GetMapping("/products/{productId}")
@@ -77,8 +75,19 @@ public class ProductController {
     }
 
     @GetMapping("/products/featured")
-    public List<ProductResponse> featuredProducts(@RequestParam(required = false) UUID categoryId) {
-        return productService.listFeatured(categoryId);
+    public List<ProductResponse> featuredProducts(
+            @RequestParam(required = false) @Size(max = 120) String search,
+            @RequestParam(required = false) UUID categoryId,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) ProductCondition condition,
+            @RequestParam(required = false) @Size(max = 120) String location,
+            @RequestParam(required = false) Boolean statusIncludeSold,
+            @RequestParam(defaultValue = "newest") @Size(max = 20) String sort,
+            @RequestParam(required = false) @Size(max = 256) String cursor,
+            @RequestParam(defaultValue = "3") @Min(1) @Max(48) int limit) {
+        return productService.listFeatured(search, categoryId, minPrice, maxPrice, condition, location,
+                statusIncludeSold, sort, cursor, limit);
     }
 
     @GetMapping("/products/{productId}/reviews")
