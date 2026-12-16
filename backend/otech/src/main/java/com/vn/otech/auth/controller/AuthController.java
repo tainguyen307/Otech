@@ -71,7 +71,7 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public Map<String, Object> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.requestPasswordReset(request);
-        return Map.of("message", "If the email exists, a password reset code has been sent");
+        return Map.of("message", "A password reset code has been sent to your email");
     }
 
     @PostMapping("/reset-password")
