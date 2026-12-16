@@ -10,7 +10,7 @@ export default function Avatar({ src, name, className = "h-10 w-10" }) {
     <div
       className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#eaf3ff] text-lg font-bold text-[#087cf5] dark:bg-slate-800 ${className}`}
     >
-      {src && !imageError ? (
+      {showImage ? (
         <img
           src={src}
           alt=""
