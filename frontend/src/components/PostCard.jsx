@@ -8,7 +8,6 @@ import {
   Send,
   Share2,
   Trash2,
-  UserRound,
 } from "lucide-react";
 import { useState } from "react";
 import PostComments from "./PostComments";
