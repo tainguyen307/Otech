@@ -13,6 +13,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { API_URL, apiErrorMessage, apiFetch } from "../lib/api";
+import Avatar from "../components/Avatar";
 
 function websocketUrl() {
   const api = new URL(API_URL, window.location.origin);
@@ -55,6 +56,7 @@ function upsertMessage(messages, incoming) {
 
 export default function MessagesScreen({
   user,
+  onOpenProfile,
   initialConversationId,
   onAuth,
 }) {
@@ -667,20 +669,11 @@ export default function MessagesScreen({
                     aria-current={item.id === selectedId ? "true" : undefined}
                     className={`flex min-h-20.5 w-full items-center gap-3 border-b border-[#f0f2f5] px-4 py-3 text-left transition hover:bg-[#f7f9fc] dark:border-slate-800 dark:hover:bg-slate-800/70 ${item.id === selectedId ? "bg-[#f2f7ff] dark:bg-blue-950/25" : ""}`}
                   >
-                    {item.participant?.avatarUrl ? (
-                      <img
-                        src={item.participant.avatarUrl}
-                        alt=""
-                        className="h-11 w-11 shrink-0 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eaf3ff] font-bold text-[#087cf5] dark:bg-blue-950/50"
-                      >
-                        {item.participant?.fullName?.[0] || "O"}
-                      </span>
-                    )}
+                    <Avatar
+                      src={item.participant.avatarUrl}
+                      name={item.participant.fullName}
+                      className="h-11 w-11"
+                    />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="truncate text-sm font-extrabold text-[#172238] dark:text-white">
@@ -737,21 +730,27 @@ export default function MessagesScreen({
                   >
                     <ChevronLeft size={20} />
                   </button>
-                  {conversation.participant?.avatarUrl ? (
-                    <img
-                      src={conversation.participant.avatarUrl}
-                      alt=""
-                      className="h-10 w-10 rounded-full object-cover"
+                  <button
+                    type="button"
+                    disabled={!conversation.participant?.id}
+                    onClick={() => onOpenProfile(conversation.participant?.id)}
+                    className="disabled:cursor-default"
+                  >
+                    <Avatar
+                      src={conversation.participant?.avatarUrl}
+                      name={conversation.participant?.fullName}
+                      className="h-10 w-10"
                     />
-                  ) : (
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#eaf3ff] font-bold text-[#087cf5] dark:bg-blue-950/50">
-                      {conversation.participant?.fullName?.[0] || "O"}
-                    </span>
-                  )}
+                  </button>
                   <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-sm font-extrabold text-[#172238] dark:text-white">
+                    <button
+                      type="button"
+                      disabled={!conversation.participant?.id}
+                      onClick={() => onOpenProfile(conversation.participant?.id)}
+                      className="block max-w-full truncate text-left text-sm font-extrabold text-[#172238] hover:text-[#087cf5] disabled:cursor-default disabled:hover:text-inherit dark:text-white"
+                    >
                       {conversation.participant?.fullName || "Otech member"}
-                    </h2>
+                    </button>
                     <p className="truncate text-xs text-[#718097] dark:text-slate-400">
                       {conversation.product?.title
                         ? `About ${conversation.product.title}`

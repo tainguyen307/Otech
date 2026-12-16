@@ -17,6 +17,7 @@ import ProductCard from "../components/ProductCard";
 import ProductForm from "../components/ProductForm";
 import ReportAction from "../components/ReportAction";
 import { apiErrorMessage, apiFetch } from "../lib/api";
+import Avatar from "../components/Avatar";
 
 const conditionOptions = [
   ["NEW", "New"],
@@ -35,6 +36,7 @@ const money = new Intl.NumberFormat("vi-VN", {
 export default function MarketplaceScreen({
   user,
   onAuth,
+  onOpenProfile,
   onStartConversation,
   onOpenMessages,
   initialCategoryId = "",
@@ -1052,21 +1054,32 @@ export default function MarketplaceScreen({
                   </p>
                 </section>
                 <div className="mt-8 flex items-center gap-3 border-t border-[#eef1f5] pt-5 dark:border-slate-800">
-                  {selectedProduct.seller?.avatarUrl ? (
-                    <img
-                      src={selectedProduct.seller.avatarUrl}
-                      alt=""
-                      className="h-12 w-12 rounded-full object-cover"
+                  <button
+                    type="button"
+                    disabled={!selectedProduct.seller?.id}
+                    onClick={() =>
+                      onOpenProfile(selectedProduct.seller?.id)
+                    }
+                    aria-label={`View ${selectedProduct.seller?.fullName}'s profile`}
+                    className="disabled:cursor-default"
+                  >
+                    <Avatar
+                      src={selectedProduct.seller?.avatarUrl}
+                      name={selectedProduct.seller?.fullName}
+                      className="h-12 w-12"
                     />
-                  ) : (
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#eaf3ff] text-lg font-bold text-[#087cf5]">
-                      {selectedProduct.seller?.fullName?.[0] || "O"}
-                    </span>
-                  )}
+                  </button>
                   <div>
-                    <p className="text-base font-extrabold">
+                    <button
+                      type="button"
+                      disabled={!selectedProduct.seller?.id}
+                      onClick={() =>
+                        onOpenProfile(selectedProduct.seller?.id)
+                      }
+                      className="text-base font-extrabold"
+                    >
                       {selectedProduct.seller?.fullName || "Otech member"}
-                    </p>
+                    </button>
                     <p className="mt-0.5 text-sm text-[#718097] dark:text-slate-400">
                       Seller
                     </p>

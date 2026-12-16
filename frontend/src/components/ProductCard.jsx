@@ -1,5 +1,6 @@
 import { MapPin, MessageCircle, Pencil, Tag } from "lucide-react";
 import ReportAction from "./ReportAction";
+import Avatar from "./Avatar";
 
 const priceFormatter = new Intl.NumberFormat("vi-VN", {
   style: "currency",
@@ -79,20 +80,11 @@ export default function ProductCard({
             )}
           </div>
           <div className="mt-4 flex items-center gap-2 border-t border-[#eef1f5] pt-3 dark:border-slate-800">
-            {product.seller?.avatarUrl ? (
-              <img
-                src={product.seller.avatarUrl}
-                alt=""
-                className="h-7 w-7 rounded-full object-cover"
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eaf3ff] text-xs font-bold text-[#087cf5]"
-              >
-                {product.seller?.fullName?.[0] || "O"}
-              </span>
-            )}
+            <Avatar
+              src={product.seller?.avatarUrl}
+              name={product.seller?.fullName}
+              className="h-7 w-7"
+            />
             <span className="truncate text-xs font-semibold text-[#526078] dark:text-slate-300">
               {product.seller?.fullName || "Otech member"}
             </span>

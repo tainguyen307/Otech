@@ -1,13 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 export default function Avatar({ src, name, className = "h-10 w-10" }) {
-  const [imageError, setImageError] = useState(false);
-
-  useEffect(() => {
-    setImageError(false);
-  }, [src]);
+  const [failedSrc, setFailedSrc] = useState(null);
 
   const initial = name?.trim()?.[0]?.toUpperCase() || "O";
+  const showImage = src && failedSrc !== src;
 
   return (
     <div
@@ -17,7 +14,7 @@ export default function Avatar({ src, name, className = "h-10 w-10" }) {
         <img
           src={src}
           alt=""
-          onError={() => setImageError(true)}
+          onError={() => setFailedSrc(src)}
           className="h-full w-full object-cover"
         />
       ) : (

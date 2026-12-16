@@ -255,6 +255,7 @@ function App() {
           initialCategoryId={categoryId}
           user={user}
           onAuth={requireAuth}
+          onOpenProfile={handleOpenProfile}
           onStartConversation={handleStartConversation}
           onOpenMessages={(id) =>
             navigateTo(id ? `/messages/${encodeURIComponent(id)}` : "/messages")
@@ -276,6 +277,7 @@ function App() {
         <MessagesScreen
           key={conversationId || "messages"}
           user={user}
+          onOpenProfile={handleOpenProfile}
           initialConversationId={conversationId}
           onAuth={requireAuth}
         />
