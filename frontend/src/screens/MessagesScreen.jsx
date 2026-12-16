@@ -593,8 +593,8 @@ export default function MessagesScreen({
   };
 
   return (
-    <main className="px-3 pb-24 pt-5 sm:px-5 lg:ml-[248px] lg:px-10 lg:pb-8 lg:pt-7">
-      <div className="mx-auto max-w-[1180px]">
+    <main className="px-3 pb-24 pt-5 sm:px-5 lg:ml-62 lg:px-10 lg:pb-8 lg:pt-7">
+      <div className="mx-auto max-w-295">
         <div className="mb-5 flex items-end justify-between gap-4">
           <div>
             <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-[#087cf5]">
@@ -665,7 +665,7 @@ export default function MessagesScreen({
                   <button
                     onClick={() => selectConversation(item.id)}
                     aria-current={item.id === selectedId ? "true" : undefined}
-                    className={`flex min-h-[82px] w-full items-center gap-3 border-b border-[#f0f2f5] px-4 py-3 text-left transition hover:bg-[#f7f9fc] dark:border-slate-800 dark:hover:bg-slate-800/70 ${item.id === selectedId ? "bg-[#f2f7ff] dark:bg-blue-950/25" : ""}`}
+                    className={`flex min-h-20.5 w-full items-center gap-3 border-b border-[#f0f2f5] px-4 py-3 text-left transition hover:bg-[#f7f9fc] dark:border-slate-800 dark:hover:bg-slate-800/70 ${item.id === selectedId ? "bg-[#f2f7ff] dark:bg-blue-950/25" : ""}`}
                   >
                     {item.participant?.avatarUrl ? (
                       <img
@@ -729,7 +729,7 @@ export default function MessagesScreen({
             )}
             {conversation && (
               <>
-                <header className="flex min-h-[74px] items-center gap-3 border-b border-[#eef1f5] px-3 py-3 dark:border-slate-800 sm:px-5">
+                <header className="flex min-h-18.5 items-center gap-3 border-b border-[#eef1f5] px-3 py-3 dark:border-slate-800 sm:px-5">
                   <button
                     onClick={() => setSelectedId("")}
                     aria-label="Back to conversations"
@@ -936,7 +936,7 @@ export default function MessagesScreen({
                         <div
                           className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 sm:max-w-[72%] ${own ? "rounded-br-md bg-[#087cf5] text-white" : "rounded-bl-md border border-[#e8edf3] bg-white text-[#172238] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"}`}
                         >
-                          <p className="whitespace-pre-wrap break-words text-sm leading-6">
+                          <p className="whitespace-pre-wrap wrap-break-word text-sm leading-6">
                             {message.content}
                           </p>
                           <div

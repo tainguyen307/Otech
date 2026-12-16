@@ -220,7 +220,7 @@ function App() {
       {actionError && (
         <div
           role="alert"
-          className="mx-5 mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 lg:ml-[268px] lg:mr-10 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"
+          className="mx-5 mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 lg:ml-67 lg:mr-10 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"
         >
           {actionError}
         </div>
@@ -281,7 +281,7 @@ function App() {
         />
       )}
       {activeNav === "Messages" && !user && (
-        <main className="px-5 py-16 text-center lg:ml-[248px]">
+        <main className="px-5 py-16 text-center lg:ml-62">
           <h1 className="text-2xl font-extrabold">Sign in to view messages</h1>
           <button
             onClick={requireAuth}
@@ -312,7 +312,7 @@ function App() {
         />
       )}
       {activeNav === "Profile" && !profileUserId && !user && (
-        <main className="px-5 py-16 text-center lg:ml-[248px]">
+        <main className="px-5 py-16 text-center lg:ml-62">
           <h1 className="text-2xl font-extrabold">
             Sign in to view your profile
           </h1>
@@ -328,7 +328,7 @@ function App() {
         <ManagementDashboard user={user} />
       )}
       {activeNav === "Management" && !hasRole(user, "MANAGER", "ADMIN") && (
-        <main className="px-5 py-16 text-center lg:ml-[248px]">
+        <main className="px-5 py-16 text-center lg:ml-62">
           <h1 className="text-2xl font-extrabold">
             Management access required
           </h1>

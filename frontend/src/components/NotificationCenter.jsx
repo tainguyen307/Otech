@@ -212,7 +212,7 @@ export default function NotificationCenter({ user, onAuth, onSelect }) {
                       <span className="block text-sm font-bold text-[#172238] dark:text-white">
                         {notification.title}
                       </span>
-                      <span className="mt-1 block break-words text-xs leading-5 text-[#718097] dark:text-slate-400">
+                      <span className="mt-1 block wrap-break-word text-xs leading-5 text-[#718097] dark:text-slate-400">
                         {notification.content}
                       </span>
                       <time className="mt-1.5 block text-[11px] text-[#92a0b4]">

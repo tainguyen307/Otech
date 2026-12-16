@@ -590,8 +590,8 @@ export default function GroupsScreen({
   );
 
   return (
-    <main className="min-h-screen px-4 pb-28 pt-7 sm:px-6 lg:ml-[248px] lg:px-10 lg:pb-10">
-      <div className="mx-auto max-w-[1180px]">
+    <main className="min-h-screen px-4 pb-28 pt-7 sm:px-6 lg:ml-62 lg:px-10 lg:pb-10">
+      <div className="mx-auto max-w-295">
         {groupId ? (
           <button
             type="button"
@@ -1026,7 +1026,7 @@ export default function GroupsScreen({
                           key={image}
                           src={image}
                           alt=""
-                          className="mt-3 max-h-[480px] w-full rounded-xl object-cover"
+                          className="mt-3 max-h-120 w-full rounded-xl object-cover"
                         />
                       ))}
                     </article>

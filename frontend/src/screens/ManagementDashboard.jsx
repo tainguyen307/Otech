@@ -757,7 +757,7 @@ function ManagementDashboard({ user }) {
     if (activeTab === "products")
       return rows.map((item) => (
         <tr key={item.id}>
-          <td className="max-w-[260px] font-semibold">
+          <td className="max-w-65 font-semibold">
             <span className="line-clamp-2">{item.title}</span>
           </td>
           <td>{item.sellerName}</td>
@@ -793,7 +793,7 @@ function ManagementDashboard({ user }) {
     if (activeTab === "posts")
       return rows.map((item) => (
         <tr key={item.id}>
-          <td className="max-w-[360px]">
+          <td className="max-w-90">
             <span className="line-clamp-2">{item.content}</span>
           </td>
           <td>{item.authorName}</td>
@@ -853,10 +853,10 @@ function ManagementDashboard({ user }) {
             <StatusBadge>{item.status}</StatusBadge>
           </td>
           <td>{item.targetType}</td>
-          <td className="max-w-[180px] break-all font-mono text-xs">
+          <td className="max-w-45 break-all font-mono text-xs">
             {item.targetId}
           </td>
-          <td className="max-w-[220px]">
+          <td className="max-w-55">
             <span className="line-clamp-2">{item.reason}</span>
             <span className="mt-1 block text-xs text-slate-400">
               By {item.reporterName}
@@ -1334,8 +1334,8 @@ function ManagementDashboard({ user }) {
   const CurrentIcon = currentTab.icon;
 
   return (
-    <main className="min-h-screen px-4 pb-28 pt-6 sm:px-6 lg:ml-[248px] lg:px-10 lg:pb-10">
-      <div className="mx-auto max-w-[1500px]">
+    <main className="min-h-screen px-4 pb-28 pt-6 sm:px-6 lg:ml-62 lg:px-10 lg:pb-10">
+      <div className="mx-auto max-w-375">
         <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-blue-600 dark:text-blue-300">
@@ -1921,7 +1921,7 @@ function ManagementDashboard({ user }) {
 
             <div className="flex flex-wrap gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:p-5">
               {!["reports", "billing", "packages"].includes(activeTab) && (
-                <label className="relative min-w-[220px] flex-1 sm:max-w-sm">
+                <label className="relative min-w-55 flex-1 sm:max-w-sm">
                   <span className="sr-only">
                     Search {currentTab.label.toLowerCase()}
                   </span>
@@ -1973,7 +1973,7 @@ function ManagementDashboard({ user }) {
             ) : tableData.content?.length ? (
               <>
                 <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full min-w-[900px] text-left text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-slate-50/80 [&_td]:px-5 [&_td]:py-4 [&_td]:align-middle [&_td]:leading-6 dark:[&_tbody_tr:hover]:bg-slate-800/40">
+                  <table className="w-full min-w-225 text-left text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-slate-50/80 [&_td]:px-5 [&_td]:py-4 [&_td]:align-middle [&_td]:leading-6 dark:[&_tbody_tr:hover]:bg-slate-800/40">
                     <caption className="sr-only">{currentTab.label}</caption>
                     <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
                       <tr>

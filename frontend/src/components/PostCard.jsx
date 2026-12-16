@@ -20,7 +20,7 @@ function PostImage({ src, alt }) {
   if (!src) return null;
 
   return (
-    <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#f5f7fa] dark:bg-slate-800">
+    <div className="relative aspect-video w-full overflow-hidden bg-[#f5f7fa] dark:bg-slate-800">
       {status !== "loaded" && (
         <div className="absolute inset-0 flex items-center justify-center text-[#9aa5b5] dark:text-slate-500">
           {status === "error" && (

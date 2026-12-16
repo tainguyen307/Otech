@@ -34,7 +34,7 @@ export default function ProductCard({
         onClick={onOpen}
         className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#087cf5]"
       >
-        <div className="relative aspect-[4/3] overflow-hidden bg-[#eef3f8] dark:bg-slate-800">
+        <div className="relative aspect-4/3 overflow-hidden bg-[#eef3f8] dark:bg-slate-800">
           {imageUrl ? (
             <img
               src={imageUrl}

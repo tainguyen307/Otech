@@ -1,6 +1,5 @@
 package com.vn.otech.market.controller;
 
-import com.vn.otech.entity.ProductCondition;
 import com.vn.otech.market.dto.CategoryResponse;
 import com.vn.otech.market.dto.ProductImageUploadResponse;
 import com.vn.otech.market.dto.ProductPageResponse;
@@ -15,7 +14,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
-import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;

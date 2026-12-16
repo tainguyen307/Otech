@@ -112,8 +112,8 @@ export default function ProfileScreen({ user, onUpdateUser, onSignOut }) {
       ? "Your items for sale will appear here."
       : "Items you save for later will appear here.";
   return (
-    <main className="px-5 pb-28 pt-7 lg:ml-[248px] lg:px-10 lg:pb-10">
-      <div className="mx-auto max-w-[980px]">
+    <main className="px-5 pb-28 pt-7 lg:ml-62 lg:px-10 lg:pb-10">
+      <div className="mx-auto max-w-245">
         <section className="overflow-hidden rounded-2xl border border-[#e3e8f0] bg-white shadow-[0_8px_28px_rgba(34,53,84,0.05)] dark:border-slate-800 dark:bg-slate-900">
           <div className="relative h-40 bg-[#087cf5] sm:h-52">
             <div className="absolute inset-0 bg-[linear-gradient(115deg,rgba(8,124,245,0.95),rgba(14,165,233,0.65))]" />

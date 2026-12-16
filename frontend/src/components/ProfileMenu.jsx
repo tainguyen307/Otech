@@ -50,7 +50,7 @@ export default function ProfileMenu({
             initials(displayName)
           )}
         </span>
-        <span className="hidden max-w-[130px] truncate text-left text-sm font-bold text-[#172238] dark:text-white sm:block">
+        <span className="hidden max-w-32.5 truncate text-left text-sm font-bold text-[#172238] dark:text-white sm:block">
           {displayName}
         </span>
         <ChevronDown

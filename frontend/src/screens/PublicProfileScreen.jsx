@@ -110,8 +110,8 @@ export default function PublicProfileScreen({
   }
 
   return (
-    <main className="px-5 pb-28 pt-7 lg:ml-[248px] lg:px-10 lg:pb-10">
-      <div className="mx-auto max-w-[980px]">
+    <main className="px-5 pb-28 pt-7 lg:ml-62 lg:px-10 lg:pb-10">
+      <div className="mx-auto max-w-245">
         <button
           type="button"
           onClick={onBack}

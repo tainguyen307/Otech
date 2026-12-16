@@ -243,8 +243,8 @@ export default function HomeScreen({
   }
 
   return (
-    <main className="px-5 pb-28 pt-7 lg:ml-[248px] lg:px-10 lg:pb-10">
-      <div className="mx-auto grid max-w-[1180px] gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
+    <main className="px-5 pb-28 pt-7 lg:ml-62 lg:px-10 lg:pb-10">
+      <div className="mx-auto grid max-w-295 gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
         <section>
           <div className="mb-7">
             <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[#087cf5]">

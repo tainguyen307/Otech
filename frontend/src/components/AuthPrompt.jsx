@@ -29,7 +29,7 @@ export default function AuthPrompt({ onClose, onSignedIn }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#172238]/40 p-4 backdrop-blur-sm sm:items-center">
-      <div className="relative w-full max-w-[420px] rounded-2xl bg-white p-7 shadow-2xl">
+      <div className="relative w-full max-w-105 rounded-2xl bg-white p-7 shadow-2xl">
         <button
           aria-label="Close"
           onClick={onClose}

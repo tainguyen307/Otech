@@ -460,8 +460,8 @@ export default function MarketplaceScreen({
       : products;
 
   return (
-    <main className="px-4 pb-28 pt-7 sm:px-6 lg:ml-[248px] lg:px-10 lg:pb-10">
-      <div className="mx-auto max-w-[1180px]">
+    <main className="px-4 pb-28 pt-7 sm:px-6 lg:ml-62 lg:px-10 lg:pb-10">
+      <div className="mx-auto max-w-295">
         <div className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[#087cf5]">
@@ -968,7 +968,7 @@ export default function MarketplaceScreen({
                 <X size={18} />
               </button>
               {selectedProduct.imageUrls?.length > 1 && (
-                <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 bg-gradient-to-t from-slate-950/45 to-transparent px-4 pb-4 pt-10">
+                <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 bg-linear-to-t from-slate-950/45 to-transparent px-4 pb-4 pt-10">
                   {selectedProduct.imageUrls.map((image, index) => (
                     <button
                       key={image}

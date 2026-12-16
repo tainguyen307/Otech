@@ -173,7 +173,7 @@ function CommentThread({
               </form>
             ) : (
               <>
-                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[#526078] dark:text-slate-300">
+                <p className="mt-1 whitespace-pre-wrap wrap-break-word text-sm text-[#526078] dark:text-slate-300">
                   {comment.content}
                 </p>
                 <div className="mt-2 flex items-center gap-3">

@@ -173,7 +173,7 @@ export default function AuthScreen({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#172238]/55 p-4 backdrop-blur-sm">
-      <div className="relative my-4 w-full max-w-[460px] rounded-[26px] bg-white p-7 shadow-2xl dark:bg-slate-950 sm:p-9">
+      <div className="relative my-4 w-full max-w-115 rounded-[26px] bg-white p-7 shadow-2xl dark:bg-slate-950 sm:p-9">
         <button
           aria-label="Close"
           onClick={onClose}
@@ -208,7 +208,7 @@ export default function AuthScreen({
         <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[#087cf5]">
           {content.eyebrow}
         </p>
-        <h2 className="text-3xl font-extrabold tracking-[-0.05em] text-[#172238] dark:text-white">
+        <h2 className="text-3xl font-extrabold tracking-tighter text-[#172238] dark:text-white">
           {content.title}
         </h2>
         <p className="mt-2 text-sm leading-6 text-[#718097] dark:text-slate-400">

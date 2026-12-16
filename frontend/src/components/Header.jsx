@@ -15,12 +15,12 @@ export default function Header({
   activeNav,
 }) {
   return (
-    <header className="sticky top-0 z-10 border-b border-[#e3e8f0] bg-white/95 px-5 py-4 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 lg:ml-[248px] lg:px-10">
-      <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-5">
+    <header className="sticky top-0 z-10 border-b border-[#e3e8f0] bg-white/95 px-5 py-4 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 lg:ml-62 lg:px-10">
+      <div className="mx-auto flex max-w-295 items-center justify-between gap-5">
         <div className="lg:hidden">
           <Logo onClick={onHome} />
         </div>
-        <div className="relative hidden max-w-[440px] flex-1 md:block">
+        <div className="relative hidden max-w-110 flex-1 md:block">
           <Search
             className="absolute left-4 top-1/2 -translate-y-1/2 text-[#92a0b4]"
             size={18}

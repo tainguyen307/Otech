@@ -56,7 +56,7 @@ public class ProductTransactionService {
 
     public ProductTransactionResponse getTransaction(String email, UUID conversationId) {
         User user = findActiveUser(email);
-        Conversation conversation = findConversation(conversationId);
+        findConversation(conversationId);
         List<ConversationParticipant> participants = findParticipants(conversationId);
         requireParticipant(participants, user.getId());
         return transactionRepository.findByConversation_Id(conversationId)
