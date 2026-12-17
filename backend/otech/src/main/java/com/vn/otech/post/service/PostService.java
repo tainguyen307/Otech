@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -73,6 +74,19 @@ public class PostService {
 
     public List<PostResponse> listPostsByAuthor(UUID authorId) {
         return toResponses(postRepository.findByAuthor_IdAndHiddenFalseOrderByCreatedAtDesc(authorId), null);
+    }
+
+    public List<PostResponse> searchPosts(String query, String email, Pageable pageable) {
+        String normalizedQuery = query == null ? "" : query.trim();
+        if (normalizedQuery.isEmpty()) {
+            return List.of();
+        }
+        UUID viewerId = email == null ? null : findActiveUser(email).getId();
+        return toResponses(
+                postRepository.findByHiddenFalseAndContentContainingIgnoreCaseAndAuthor_StatusOrderByCreatedAtDesc(
+                        normalizedQuery, AccountStatus.ACTIVE, pageable)
+                        .getContent(),
+                viewerId);
     }
 
     @Transactional

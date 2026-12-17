@@ -10,6 +10,7 @@ import {
   UserRoundCheck,
 } from "lucide-react";
 import ReportAction from "../components/ReportAction";
+import PostCard from "../components/PostCard";
 import { apiErrorMessage, apiFetch } from "../lib/api";
 
 function formatJoinedAt(value) {
@@ -23,6 +24,7 @@ export default function PublicProfileScreen({
   onBack,
   onAuth,
   onMessage,
+  onOpenProfile,
 }) {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
@@ -240,17 +242,16 @@ export default function PublicProfileScreen({
                   No public posts yet.
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-6">
                   {profile.posts.map((post) => (
-                    <article
+                    <PostCard
                       key={post.id}
-                      className="rounded-2xl border border-[#e3e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-                    >
-                      <p className="whitespace-pre-wrap text-sm leading-6 text-[#526177] dark:text-slate-300">
-                        {post.copy}
-                      </p>
-                      <p className="mt-3 text-xs text-[#8c98aa]">{post.time}</p>
-                    </article>
+                      post={post}
+                      user={currentUser}
+                      onOpenProfile={onOpenProfile}
+                      readOnly
+                      showEngagement={false}
+                    />
                   ))}
                 </div>
               )}

@@ -85,6 +85,14 @@ public class GroupService {
         return GroupPageResponse.from(result.map(this::toResponse));
     }
 
+    public GroupPageResponse listJoinedGroups(String email, int page, int size) {
+        validatePage(page, size);
+        User member = findActiveUser(email);
+        var result = groupRepository.findJoinedGroups(
+                member.getId(), PageRequest.of(page, size, Sort.unsorted()));
+        return GroupPageResponse.from(result.map(group -> toResponse(group, true)));
+    }
+
     public GroupResponse getGroup(UUID groupId, String email) {
         Group group = findGroup(groupId);
         User viewer = findOptionalActiveUser(email);
@@ -340,6 +348,10 @@ public class GroupService {
     }
 
     private GroupResponse toResponse(GroupProjection group) {
+        return toResponse(group, false);
+    }
+
+    private GroupResponse toResponse(GroupProjection group, boolean member) {
         return new GroupResponse(
                 group.getId(),
                 group.getName(),
@@ -353,8 +365,8 @@ public class GroupService {
                 group.getOwnerName(),
                 valueOrZero(group.getMemberCount()),
                 valueOrZero(group.getPostCount()),
-                null,
-                false,
+                member ? "MEMBER" : null,
+                member,
                 null,
                 group.getCreatedAt());
     }

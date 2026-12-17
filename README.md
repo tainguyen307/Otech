@@ -9,12 +9,13 @@ Otech là ứng dụng cộng đồng và mua bán hàng hóa đã qua sử dụ
 - Xem bảng tin công khai; khách chỉ xem, còn thao tác đăng và tương tác yêu cầu đăng nhập.
 - Cập nhật hồ sơ, đổi mật khẩu và tải ảnh đại diện.
 - Mở hồ sơ công khai từ avatar bài đăng, xem bài viết và theo dõi hoặc nhắn tin cho thành viên.
+- Tìm kiếm thành viên và bài viết; mở hồ sơ công khai trực tiếp từ kết quả tìm kiếm.
 - Tìm kiếm, lọc, xem chi tiết, đăng và quản lý tin sản phẩm đã qua sử dụng.
 - Khám phá tin từ trang chủ theo danh mục; tin mới/cập nhật bắt buộc thuộc một danh mục hợp lệ.
 - Hạn mức một tin miễn phí mỗi ngày; gói lượt đăng trả phí và gói đẩy tin do Admin cấu hình, Manager/Admin đối soát thanh toán thủ công.
 - Chỉ đánh dấu tin đã bán sau khi người mua và người bán cùng xác nhận trong hội thoại; người mua có giao dịch hoàn tất được đánh giá sản phẩm một lần.
 - Nhắn tin theo sản phẩm hoặc trực tiếp; lưu lịch sử, cập nhật realtime và trạng thái đã đọc.
-- Khám phá nhóm theo danh mục hàng hóa; tạo, sửa, xóa nhóm; tham gia nhóm công khai hoặc gửi yêu cầu vào nhóm riêng tư.
+- Khám phá nhóm theo danh mục hàng hóa; tạo, sửa, xóa nhóm; xem riêng nhóm đã sở hữu và nhóm đã tham gia; tham gia nhóm công khai hoặc gửi yêu cầu vào nhóm riêng tư.
 - Đăng bài trong nhóm, đính kèm ảnh; quản trị viên nhóm có thể bật/tắt duyệt bài, duyệt/từ chối bài viết và yêu cầu tham gia.
 - Dashboard vận hành cho Manager/Admin: tìm kiếm người dùng, kiểm duyệt sản phẩm/bài viết/nhóm cộng đồng và xử lý báo cáo.
 - Admin tạo, khóa/mở khóa, vô hiệu hóa Manager và chuyển vai trò giữa User/Manager.
@@ -149,6 +150,7 @@ Các endpoint dùng tiền tố `/api`.
 | `PUT` | `/posts/{postId}/shares` | Đã xác thực | Chia sẻ bài viết; mỗi người dùng được tính tối đa một lượt cho mỗi bài |
 | `GET` | `/profiles/{userId}` | Công khai | Hồ sơ thành viên, bài đăng và số liệu follow |
 | `POST`, `DELETE` | `/profiles/{userId}/follow` | Đã xác thực | Theo dõi hoặc bỏ theo dõi thành viên |
+| `GET` | `/search?q=` | Công khai | Tìm tối đa 20 thành viên đang hoạt động và 20 bài viết công khai theo từ khóa |
 | `PATCH` | `/user/profile` | Đã xác thực | Cập nhật hồ sơ, có thể đổi mật khẩu |
 | `POST` | `/user/profile/avatar` | Đã xác thực | Tải ảnh lên bằng multipart field `file` |
 | `GET` | `/categories` | Công khai | Danh mục sản phẩm |
@@ -186,7 +188,8 @@ Các endpoint dùng tiền tố `/api`.
 | `PATCH`, `DELETE` | `/admin/managers/{id}` và `/admin/managers/{id}/status` | Admin | Đổi trạng thái Manager hoặc vô hiệu hóa tài khoản (xóa mềm) |
 | `PATCH` | `/admin/users/{id}/role` | Admin | Chuyển vai trò USER↔MANAGER; không cấp hoặc sửa vai trò Admin |
 | `GET` | `/groups?search=&categoryId=&page=&size=` | Công khai | Khám phá nhóm theo tên và danh mục hàng hóa |
-| `GET` | `/groups/mine`, `/groups/{id}` | Đã xác thực (mine); chi tiết công khai/nhóm riêng tư | Danh sách nhóm do người dùng tạo hoặc thông tin nhóm |
+| `GET` | `/groups/mine`, `/groups/joined` | Đã xác thực | Danh sách nhóm do người dùng sở hữu hoặc đã tham gia |
+| `GET` | `/groups/{id}` | Công khai/nhóm riêng tư | Thông tin chi tiết nhóm |
 | `POST`, `PUT`, `DELETE` | `/groups`, `/groups/{id}` | Đã xác thực; sửa/xóa chỉ dành cho chủ nhóm (Admin có thể xóa) | Tạo/sửa/xóa nhóm; mỗi nhóm gắn với danh mục hàng hóa |
 | `POST`, `DELETE` | `/groups/{id}/membership` | Đã xác thực | Tham gia/rời nhóm công khai hoặc gửi/hủy yêu cầu vào nhóm riêng tư |
 | `GET`, `PUT` | `/groups/{id}/join-requests` và `/groups/{id}/join-requests/{requestId}` | Chủ nhóm/Moderator | Liệt kê, chấp nhận hoặc từ chối yêu cầu tham gia |

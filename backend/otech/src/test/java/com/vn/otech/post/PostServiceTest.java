@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.vn.otech.auth.repository.UserRepository;
+import com.vn.otech.entity.AccountStatus;
 import com.vn.otech.entity.Comment;
 import com.vn.otech.entity.Post;
 import com.vn.otech.entity.User;
@@ -29,6 +30,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -134,6 +137,41 @@ class PostServiceTest {
         List<PostResponse> result = postService.listPosts();
 
         assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void searchPostsTrimsQueryAndMapsVisibleResults() {
+        UUID authorId = UUID.randomUUID();
+        Post post = new Post();
+        post.setId(UUID.randomUUID());
+        post.setContent("A matching community post");
+        post.setCreatedAt(LocalDateTime.now());
+        User author = new User();
+        author.setId(authorId);
+        author.setFullName("Ada Lovelace");
+        author.setEmail("ada@example.com");
+        author.setStatus(AccountStatus.ACTIVE);
+        post.setAuthor(author);
+        when(postRepository
+                .findByHiddenFalseAndContentContainingIgnoreCaseAndAuthor_StatusOrderByCreatedAtDesc(
+                        "community", AccountStatus.ACTIVE, PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(post)));
+        stubResponseRepositories();
+
+        List<PostResponse> result = postService.searchPosts(
+                "  community  ", null, PageRequest.of(0, 20));
+
+        assertEquals(1, result.size());
+        assertEquals(post.getId(), result.getFirst().id());
+        assertEquals(authorId, result.getFirst().authorId());
+    }
+
+    @Test
+    void searchPostsDoesNotQueryForBlankSearch() {
+        assertTrue(postService.searchPosts("  ", null, PageRequest.of(0, 20)).isEmpty());
+        verify(postRepository, never())
+                .findByHiddenFalseAndContentContainingIgnoreCaseAndAuthor_StatusOrderByCreatedAtDesc(
+                        any(), any(), any());
     }
 
     @Test

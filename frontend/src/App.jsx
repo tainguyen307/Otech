@@ -9,6 +9,7 @@ import MessagesScreen from "./screens/MessagesScreen";
 import AuthScreen from "./screens/AuthScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import PublicProfileScreen from "./screens/PublicProfileScreen";
+import SearchScreen from "./screens/SearchScreen";
 import ManagementDashboard from "./screens/ManagementDashboard";
 import { useAuth } from "./auth/useAuth.js";
 import { hasRole } from "./auth/roles.js";
@@ -16,8 +17,15 @@ import { apiErrorMessage, apiFetch } from "./lib/api";
 
 function routeFromLocation() {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
-  const categoryId =
-    new URLSearchParams(window.location.search).get("categoryId") || "";
+  const searchParams = new URLSearchParams(window.location.search);
+  const categoryId = searchParams.get("categoryId") || "";
+  if (path === "/search")
+    return {
+      activeNav: "Search",
+      profileUserId: null,
+      conversationId: "",
+      searchQuery: searchParams.get("q") || "",
+    };
   if (path === "/marketplace")
     return {
       activeNav: "Marketplace",
@@ -80,8 +88,14 @@ function App() {
   });
   const { user, signIn, signOut, updateUser } = useAuth();
   const navigationItems = visibleNavItems(user);
-  const { activeNav, profileUserId, conversationId, groupId, categoryId } =
-    route;
+  const {
+    activeNav,
+    profileUserId,
+    conversationId,
+    groupId,
+    categoryId,
+    searchQuery,
+  } = route;
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -216,6 +230,9 @@ function App() {
         }}
         onHome={() => navigateTo("/")}
         onProfile={() => navigateTo("/profile")}
+        onSearch={(query) =>
+          navigateTo(`/search?q=${encodeURIComponent(query)}`)
+        }
       />
       {actionError && (
         <div
@@ -249,6 +266,14 @@ function App() {
           user={user}
         />
       )}
+      {activeNav === "Search" && (
+        <SearchScreen
+          key={searchQuery}
+          query={searchQuery}
+          onOpenProfile={handleOpenProfile}
+          user={user}
+        />
+      )}
       {activeNav === "Marketplace" && (
         <MarketplaceScreen
           key={categoryId}
@@ -271,6 +296,7 @@ function App() {
           onBack={() => navigateTo("/groups")}
           user={user}
           onAuth={requireAuth}
+          onOpenProfile={handleOpenProfile}
         />
       )}
       {activeNav === "Messages" && user && (
@@ -301,6 +327,7 @@ function App() {
           onBack={() => navigateTo("/")}
           onAuth={requireAuth}
           onMessage={handleStartDirectConversation}
+          onOpenProfile={handleOpenProfile}
         />
       )}
       {activeNav === "Profile" && !profileUserId && user && (
