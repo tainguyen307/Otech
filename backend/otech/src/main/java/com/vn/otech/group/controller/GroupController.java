@@ -60,6 +60,14 @@ public class GroupController {
         return groupService.listOwnedGroups(principal.getUsername(), page, size);
     }
 
+    @GetMapping("/joined")
+    public GroupPageResponse joined(
+            @AuthenticationPrincipal UserDetails principal,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "24") @Min(1) @Max(48) int size) {
+        return groupService.listJoinedGroups(principal.getUsername(), page, size);
+    }
+
     @PostMapping
     public ResponseEntity<GroupResponse> create(
             @AuthenticationPrincipal UserDetails principal,

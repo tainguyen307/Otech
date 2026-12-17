@@ -68,6 +68,25 @@ class GroupServiceTest {
     }
 
     @Test
+    void listJoinedGroupsReturnsMembershipDetailsAndPagingMetadata() {
+        UUID memberId = UUID.randomUUID();
+        UUID categoryId = UUID.randomUUID();
+        User member = user(memberId, "member@example.com", "Member");
+        GroupProjection group = projection(UUID.randomUUID(), categoryId);
+        when(userRepository.findByEmailIgnoreCase(member.getEmail())).thenReturn(Optional.of(member));
+        when(groupRepository.findJoinedGroups(eq(memberId), any()))
+                .thenReturn(new PageImpl<>(List.of(group), PageRequest.of(0, 24), 1));
+
+        var result = service().listJoinedGroups(member.getEmail(), 0, 24);
+
+        assertEquals(group.getId(), result.items().getFirst().id());
+        assertEquals("MEMBER", result.items().getFirst().viewerRole());
+        assertTrue(result.items().getFirst().member());
+        assertEquals(1, result.totalElements());
+        verify(groupRepository).findJoinedGroups(eq(memberId), any());
+    }
+
+    @Test
     void rejectsPageSizesAboveMaximum() {
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
                 () -> service().listGroups(null, null, 0, 49));
