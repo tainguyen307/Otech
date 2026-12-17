@@ -8,11 +8,11 @@ import {
   Send,
   Share2,
   Trash2,
-  UserRound,
 } from "lucide-react";
 import { useState } from "react";
 import PostComments from "./PostComments";
 import ReportAction from "./ReportAction";
+import Avatar from "./Avatar";
 
 function PostImage({ src, alt }) {
   const [status, setStatus] = useState("loading");
@@ -71,17 +71,9 @@ export default function PostCard({
           disabled={!post.authorId}
           onClick={() => onOpenProfile(post.authorId)}
           aria-label={`View ${post.name}'s profile`}
-          className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#eaf3ff] text-[#087cf5] disabled:cursor-default dark:bg-slate-800"
+          className="disabled:cursor-default"
         >
-          {post.avatar ? (
-            <img
-              className="h-full w-full object-cover"
-              src={post.avatar}
-              alt=""
-            />
-          ) : (
-            <UserRound size={20} />
-          )}
+          <Avatar src={post.avatar} name={post.name} className="h-10 w-10" />
         </button>
         <div className="min-w-0 flex-1">
           <button

@@ -1,5 +1,6 @@
 import { MapPin, MessageCircle, Pencil, Tag } from "lucide-react";
 import ReportAction from "./ReportAction";
+import Avatar from "./Avatar";
 
 const priceFormatter = new Intl.NumberFormat("vi-VN", {
   style: "currency",
@@ -79,20 +80,11 @@ export default function ProductCard({
             )}
           </div>
           <div className="mt-4 flex items-center gap-2 border-t border-[#eef1f5] pt-3 dark:border-slate-800">
-            {product.seller?.avatarUrl ? (
-              <img
-                src={product.seller.avatarUrl}
-                alt=""
-                className="h-7 w-7 rounded-full object-cover"
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eaf3ff] text-xs font-bold text-[#087cf5]"
-              >
-                {product.seller?.fullName?.[0] || "O"}
-              </span>
-            )}
+            <Avatar
+              src={product.seller?.avatarUrl}
+              name={product.seller?.fullName}
+              className="h-7 w-7"
+            />
             <span className="truncate text-xs font-semibold text-[#526078] dark:text-slate-300">
               {product.seller?.fullName || "Otech member"}
             </span>
@@ -104,7 +96,7 @@ export default function ProductCard({
           </div>
         </div>
       </button>
-      <div className="flex gap-2 px-4 pb-4">
+      <div className="flex flex-wrap gap-2 px-4 pb-4">
         {isOwner ? (
           <>
             <button
@@ -116,13 +108,22 @@ export default function ProductCard({
               Edit
             </button>
             {product.status === "SELLING" ? (
-              <button
-                type="button"
-                onClick={onOpenMessages}
-                className="min-h-10 flex-1 rounded-xl bg-[#eaf3ff] px-3 text-xs font-bold text-[#087cf5] hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950"
-              >
-                Confirm sale
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenMessages}
+                  className="min-h-10 flex-1 rounded-xl bg-[#eaf3ff] px-3 text-xs font-bold text-[#087cf5] hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950"
+                >
+                  Confirm sale
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStatusChange("SOLD")}
+                  className="min-h-10 flex-1 rounded-xl border border-[#dfe6ef] px-3 text-xs font-bold text-[#526078] hover:bg-[#f5f7fa] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  Mark sold
+                </button>
+              </>
             ) : (
               <button
                 type="button"

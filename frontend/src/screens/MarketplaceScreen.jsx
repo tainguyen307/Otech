@@ -17,6 +17,7 @@ import ProductCard from "../components/ProductCard";
 import ProductForm from "../components/ProductForm";
 import ReportAction from "../components/ReportAction";
 import { apiErrorMessage, apiFetch } from "../lib/api";
+import Avatar from "../components/Avatar";
 
 const conditionOptions = [
   ["NEW", "New"],
@@ -35,6 +36,7 @@ const money = new Intl.NumberFormat("vi-VN", {
 export default function MarketplaceScreen({
   user,
   onAuth,
+  onOpenProfile,
   onStartConversation,
   onOpenMessages,
   initialCategoryId = "",
@@ -70,6 +72,11 @@ export default function MarketplaceScreen({
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [productReviews, setProductReviews] = useState(null);
   const [reviewsError, setReviewsError] = useState("");
+  const [reviewEligibility, setReviewEligibility] = useState(null);
+  const [reviewEligibilityError, setReviewEligibilityError] = useState(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
   const [billingProduct, setBillingProduct] = useState(null);
   const [billingRefreshKey, setBillingRefreshKey] = useState(0);
@@ -233,6 +240,40 @@ export default function MarketplaceScreen({
     return () => controller.abort();
   }, [selectedProduct]);
 
+  useEffect(() => {
+    if (!selectedProduct || !user) return undefined;
+    const controller = new AbortController();
+    apiFetch(`/products/${selectedProduct.id}/review-eligibility`, {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok)
+          throw new Error(
+            await apiErrorMessage(
+              response,
+              "Could not check review eligibility.",
+            ),
+          );
+        return response.json();
+      })
+      .then((body) => {
+        if (!controller.signal.aborted) {
+          setReviewEligibility({ productId: selectedProduct.id, body });
+          setReviewEligibilityError(null);
+        }
+      })
+      .catch((requestError) => {
+        if (requestError.name !== "AbortError" && !controller.signal.aborted) {
+          setReviewEligibilityError({
+            productId: selectedProduct.id,
+            message:
+              requestError.message || "Could not check review eligibility.",
+          });
+        }
+      });
+    return () => controller.abort();
+  }, [selectedProduct, user]);
+
   async function loadMore() {
     if (!nextCursor || isLoadingMore) return;
     setIsLoadingMore(true);
@@ -394,6 +435,44 @@ export default function MarketplaceScreen({
     }
   }
 
+  async function submitProductReview(event) {
+    event.preventDefault();
+    if (!selectedProduct || isSubmittingReview) return;
+    setIsSubmittingReview(true);
+    setActionError("");
+    try {
+      const response = await apiFetch(
+        `/products/${selectedProduct.id}/reviews`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            rating: reviewRating,
+            comment: reviewComment.trim() || null,
+          }),
+        },
+      );
+      if (!response.ok)
+        throw new Error(
+          await apiErrorMessage(response, "Could not submit your review."),
+        );
+      const body = await response.json();
+      setProductReviews({ productId: selectedProduct.id, body });
+      setReviewEligibility({
+        productId: selectedProduct.id,
+        body: {
+          eligible: false,
+          alreadyReviewed: true,
+          conversationId: null,
+        },
+      });
+      setReviewComment("");
+    } catch (requestError) {
+      setActionError(requestError.message || "Could not submit your review.");
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  }
+
   function editProduct(product) {
     setSelectedProduct(null);
     setEditingProduct(product);
@@ -449,6 +528,15 @@ export default function MarketplaceScreen({
   const activeReviewsError =
     reviewsError && reviewsError.productId === selectedProduct?.id
       ? reviewsError.message
+      : "";
+  const activeReviewEligibility =
+    reviewEligibility && reviewEligibility.productId === selectedProduct?.id
+      ? reviewEligibility.body
+      : null;
+  const activeReviewEligibilityError =
+    reviewEligibilityError &&
+    reviewEligibilityError.productId === selectedProduct?.id
+      ? reviewEligibilityError.message
       : "";
   const featuredProductIds = new Set(
     featuredProducts.map((product) => product.id),
@@ -1020,6 +1108,71 @@ export default function MarketplaceScreen({
                       )}
                     </article>
                   ))}
+                  {user &&
+                    !activeReviewEligibility &&
+                    !activeReviewEligibilityError && (
+                      <p className="mt-2 text-xs text-[#718097] dark:text-slate-400">
+                        Checking whether you can review this item…
+                      </p>
+                    )}
+                  {activeReviewEligibility?.eligible && (
+                    <form
+                      onSubmit={submitProductReview}
+                      className="mt-3 grid gap-2 rounded-xl border border-[#dfe6ef] p-3 dark:border-slate-700 sm:grid-cols-[120px_1fr_auto]"
+                    >
+                      <label className="text-xs font-bold text-[#526078] dark:text-slate-300">
+                        Your rating
+                        <select
+                          value={reviewRating}
+                          onChange={(event) =>
+                            setReviewRating(Number(event.target.value))
+                          }
+                          className="mt-1 min-h-9 w-full rounded-lg border border-[#dfe6ef] bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                        >
+                          {[5, 4, 3, 2, 1].map((rating) => (
+                            <option key={rating} value={rating}>
+                              {rating} / 5
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-xs font-bold text-[#526078] dark:text-slate-300">
+                        Review (optional)
+                        <input
+                          value={reviewComment}
+                          onChange={(event) =>
+                            setReviewComment(event.target.value)
+                          }
+                          maxLength="1000"
+                          className="mt-1 min-h-9 w-full rounded-lg border border-[#dfe6ef] bg-white px-3 text-sm font-normal dark:border-slate-700 dark:bg-slate-950"
+                          placeholder="Share your honest experience"
+                        />
+                      </label>
+                      <button
+                        type="submit"
+                        disabled={isSubmittingReview}
+                        className="self-end min-h-9 rounded-lg bg-[#087cf5] px-3 text-xs font-bold text-white disabled:opacity-50"
+                      >
+                        {isSubmittingReview ? "Submitting…" : "Submit review"}
+                      </button>
+                    </form>
+                  )}
+                  {activeReviewEligibility?.alreadyReviewed && (
+                    <p
+                      role="status"
+                      className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+                    >
+                      You have already reviewed this product.
+                    </p>
+                  )}
+                  {activeReviewEligibilityError && user && (
+                    <p
+                      role="alert"
+                      className="mt-2 text-xs text-rose-600 dark:text-rose-300"
+                    >
+                      {activeReviewEligibilityError}
+                    </p>
+                  )}
                   {activeReviewsError && (
                     <p
                       role="alert"
@@ -1052,21 +1205,28 @@ export default function MarketplaceScreen({
                   </p>
                 </section>
                 <div className="mt-8 flex items-center gap-3 border-t border-[#eef1f5] pt-5 dark:border-slate-800">
-                  {selectedProduct.seller?.avatarUrl ? (
-                    <img
-                      src={selectedProduct.seller.avatarUrl}
-                      alt=""
-                      className="h-12 w-12 rounded-full object-cover"
+                  <button
+                    type="button"
+                    disabled={!selectedProduct.seller?.id}
+                    onClick={() => onOpenProfile(selectedProduct.seller?.id)}
+                    aria-label={`View ${selectedProduct.seller?.fullName}'s profile`}
+                    className="disabled:cursor-default"
+                  >
+                    <Avatar
+                      src={selectedProduct.seller?.avatarUrl}
+                      name={selectedProduct.seller?.fullName}
+                      className="h-12 w-12"
                     />
-                  ) : (
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#eaf3ff] text-lg font-bold text-[#087cf5]">
-                      {selectedProduct.seller?.fullName?.[0] || "O"}
-                    </span>
-                  )}
+                  </button>
                   <div>
-                    <p className="text-base font-extrabold">
+                    <button
+                      type="button"
+                      disabled={!selectedProduct.seller?.id}
+                      onClick={() => onOpenProfile(selectedProduct.seller?.id)}
+                      className="text-base font-extrabold"
+                    >
                       {selectedProduct.seller?.fullName || "Otech member"}
-                    </p>
+                    </button>
                     <p className="mt-0.5 text-sm text-[#718097] dark:text-slate-400">
                       Seller
                     </p>
@@ -1114,6 +1274,13 @@ export default function MarketplaceScreen({
                           className="min-h-11 flex-1 rounded-xl bg-[#087cf5] px-4 text-sm font-bold text-white hover:bg-[#006cdf]"
                         >
                           Confirm sale in messages
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateStatus(selectedProduct, "SOLD")}
+                          className="min-h-11 flex-1 rounded-xl border border-[#dfe6ef] px-4 text-sm font-bold text-[#526078] hover:bg-[#f5f7fa] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                        >
+                          Mark as sold
                         </button>
                       </>
                     ) : (

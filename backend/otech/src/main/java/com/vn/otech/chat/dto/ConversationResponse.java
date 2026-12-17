@@ -1,6 +1,7 @@
 package com.vn.otech.chat.dto;
 
 import com.vn.otech.entity.MessageStatus;
+import com.vn.otech.market.dto.ConversationProductChangeRequestResponse;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -10,7 +11,8 @@ public record ConversationResponse(
         ProductPreview product,
         MessagePreview lastMessage,
         long unreadCount,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        ConversationProductChangeRequestResponse productChangeRequest) {
     public record ParticipantResponse(UUID id, String fullName, String avatarUrl) {
     }
 

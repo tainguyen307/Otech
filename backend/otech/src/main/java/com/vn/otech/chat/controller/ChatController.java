@@ -7,6 +7,7 @@ import com.vn.otech.chat.dto.MessageResponse;
 import com.vn.otech.chat.dto.MessageSendRequest;
 import com.vn.otech.chat.service.ChatService;
 import com.vn.otech.market.dto.ProductReviewRequest;
+import com.vn.otech.market.dto.ConversationProductChangeRequestResponse;
 import com.vn.otech.market.dto.ProductReviewsResponse;
 import com.vn.otech.market.dto.ProductTransactionResponse;
 import com.vn.otech.market.service.ProductTransactionService;
@@ -101,11 +102,52 @@ public class ChatController {
         return transaction == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(transaction);
     }
 
+    @GetMapping("/{conversationId}/transactions")
+    public List<ProductTransactionResponse> transactions(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID conversationId) {
+        return productTransactionService.getTransactions(principal.getUsername(), conversationId);
+    }
+
+    @GetMapping("/{conversationId}/product-change-request")
+    public ResponseEntity<ConversationProductChangeRequestResponse> productChangeRequest(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID conversationId) {
+        ConversationProductChangeRequestResponse request =
+                productTransactionService.getLatestProductChangeRequest(principal.getUsername(), conversationId);
+        return request == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(request);
+    }
+
+    @PostMapping("/{conversationId}/product-change-requests/{requestId}/approve")
+    public ConversationProductChangeRequestResponse approveProductChange(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID conversationId,
+            @PathVariable UUID requestId) {
+        return productTransactionService.respondToProductChangeRequest(
+                principal.getUsername(), conversationId, requestId, true);
+    }
+
+    @PostMapping("/{conversationId}/product-change-requests/{requestId}/reject")
+    public ConversationProductChangeRequestResponse rejectProductChange(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID conversationId,
+            @PathVariable UUID requestId) {
+        return productTransactionService.respondToProductChangeRequest(
+                principal.getUsername(), conversationId, requestId, false);
+    }
+
     @PostMapping("/{conversationId}/transaction/confirm")
     public ProductTransactionResponse confirmTransaction(
             @AuthenticationPrincipal UserDetails principal,
             @PathVariable UUID conversationId) {
         return productTransactionService.confirmTransaction(principal.getUsername(), conversationId);
+    }
+
+    @PostMapping("/{conversationId}/transaction/cancel")
+    public ProductTransactionResponse cancelTransaction(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID conversationId) {
+        return productTransactionService.cancelTransaction(principal.getUsername(), conversationId);
     }
 
     @PostMapping("/{conversationId}/product-review")
@@ -115,6 +157,17 @@ public class ChatController {
             @PathVariable UUID conversationId,
             @Valid @RequestBody ProductReviewRequest request) {
         return productTransactionService.createReview(principal.getUsername(), conversationId, request);
+    }
+
+    @PostMapping("/{conversationId}/transactions/{transactionId}/product-review")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProductReviewsResponse reviewTransactionProduct(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID conversationId,
+            @PathVariable UUID transactionId,
+            @Valid @RequestBody ProductReviewRequest request) {
+        return productTransactionService.createReview(
+                principal.getUsername(), conversationId, transactionId, request);
     }
 
     @MessageMapping("/conversations/{conversationId}/messages")

@@ -94,10 +94,20 @@ class ProductServiceTest {
     }
 
     @Test
-    void sellersCannotMarkListingsSoldWithoutTransactionConfirmation() {
+    void sellersCanManuallyMarkListingsSold() {
         UUID productId = UUID.randomUUID();
-        assertThrows(ResponseStatusException.class, () -> productService.updateStatus(
-                "seller@example.com", productId, new ProductStatusRequest(ProductStatus.SOLD), List.of("ROLE_USER")));
+        Product product = product("Chair", ProductStatus.SELLING);
+        product.setId(productId);
+        when(userRepository.findByEmailIgnoreCase("seller@example.com"))
+                .thenReturn(Optional.of(product.getSeller()));
+        when(productRepository.findWithSellerAndCategoryById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.saveAndFlush(product)).thenReturn(product);
+        when(productImageRepository.findByProductIdInOrderByDisplayOrderAsc(any())).thenReturn(List.of());
+
+        var response = productService.updateStatus(
+                "seller@example.com", productId, new ProductStatusRequest(ProductStatus.SOLD), List.of("ROLE_USER"));
+
+        assertEquals(ProductStatus.SOLD, response.status());
     }
 
     @Test
