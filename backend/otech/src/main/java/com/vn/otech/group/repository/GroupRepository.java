@@ -71,4 +71,41 @@ public interface GroupRepository extends JpaRepository<Group, UUID> {
             nativeQuery = true)
     org.springframework.data.domain.Page<GroupProjection> findOwnedGroups(
             @Param("ownerId") UUID ownerId, org.springframework.data.domain.Pageable pageable);
+
+    @Query(
+            value = """
+                    select p.id as id,
+                           p.name as name,
+                           p.description as description,
+                           p.avatar_url as "avatarUrl",
+                           p.cover_url as "coverUrl",
+                           p.category_id as "categoryId",
+                           category.name as "categoryName",
+                           p.visibility::text as visibility,
+                           p.require_post_approval as "requirePostApproval",
+                           coalesce(owner.full_name, 'Otech member') as "ownerName",
+                           (select count(*) from group_members member where member.group_id = p.id) as "memberCount",
+                           (select count(*) from group_posts post
+                            where post.group_id = p.id and post.status = 'APPROVED') as "postCount",
+                           p.created_at as "createdAt"
+                    from group_members membership
+                    join groups p on p.id = membership.group_id
+                    left join users owner on owner.id = p.owner_id
+                    left join categories category on category.id = p.category_id
+                    where membership.user_id = :userId
+                      and p.owner_id <> :userId
+                      and p.is_hidden = false
+                    order by p.created_at desc, p.id
+                    """,
+            countQuery = """
+                    select count(*)
+                    from group_members membership
+                    join groups p on p.id = membership.group_id
+                    where membership.user_id = :userId
+                      and p.owner_id <> :userId
+                      and p.is_hidden = false
+                    """,
+            nativeQuery = true)
+    org.springframework.data.domain.Page<GroupProjection> findJoinedGroups(
+            @Param("userId") UUID userId, org.springframework.data.domain.Pageable pageable);
 }

@@ -9,6 +9,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import PostComposer from "../components/PostComposer";
+import PostCard from "../components/PostCard";
 import ReportAction from "../components/ReportAction";
 import { apiErrorMessage, apiFetch } from "../lib/api";
 
@@ -256,9 +257,11 @@ export default function GroupsScreen({
   onBack,
   user,
   onAuth,
+  onOpenProfile,
 }) {
   const [groups, setGroups] = useState([]);
   const [myGroups, setMyGroups] = useState([]);
+  const [joinedGroups, setJoinedGroups] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -285,9 +288,10 @@ export default function GroupsScreen({
   );
   const visibleGroups = useMemo(() => {
     const unique = new Map();
-    for (const group of [...myGroups, ...groups]) unique.set(group.id, group);
+    for (const group of [...myGroups, ...joinedGroups, ...groups])
+      unique.set(group.id, group);
     return [...unique.values()];
-  }, [groups, myGroups]);
+  }, [groups, joinedGroups, myGroups]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -335,12 +339,23 @@ export default function GroupsScreen({
               readResponse(response, "Unable to load your groups."),
             ),
           );
+          requests.push(
+            apiFetch(`/groups/joined?page=0&size=${PAGE_SIZE}`, {
+              signal: controller.signal,
+            }).then((response) =>
+              readResponse(response, "Unable to load groups you joined."),
+            ),
+          );
         }
-        const [groupResult, mineResult] = await Promise.all(requests);
+        const [groupResult, mineResult, joinedResult] =
+          await Promise.all(requests);
         setGroups(Array.isArray(groupResult.items) ? groupResult.items : []);
         setTotalPages(groupResult.totalPages || 0);
         setTotalElements(groupResult.totalElements || 0);
         setMyGroups(Array.isArray(mineResult?.items) ? mineResult.items : []);
+        setJoinedGroups(
+          Array.isArray(joinedResult?.items) ? joinedResult.items : [],
+        );
       } catch (requestError) {
         if (requestError.name !== "AbortError")
           setError(requestError.message || "Unable to load groups.");
@@ -706,10 +721,26 @@ export default function GroupsScreen({
             {user && myGroups.length > 0 && (
               <section className="mb-8">
                 <h2 className="mb-3 text-lg font-extrabold text-slate-900 dark:text-white">
-                  Your groups
+                  Groups you own
                 </h2>
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {myGroups.map((group) => (
+                    <GroupCard
+                      key={group.id}
+                      group={group}
+                      onOpen={onOpenGroup}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+            {user && joinedGroups.length > 0 && (
+              <section className="mb-8">
+                <h2 className="mb-3 text-lg font-extrabold text-slate-900 dark:text-white">
+                  Groups you’ve joined
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {joinedGroups.map((group) => (
                     <GroupCard
                       key={group.id}
                       group={group}
@@ -956,20 +987,31 @@ export default function GroupsScreen({
                 {groupPostComposer}
                 <div className="space-y-4">
                   {posts.map((post) => (
-                    <article
+                    <PostCard
                       key={post.id}
-                      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-bold text-slate-900 dark:text-white">
-                            {post.authorName}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {formatDate(post.createdAt)}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap justify-end gap-2">
+                      post={{
+                        id: post.id,
+                        authorId: post.authorId,
+                        name: post.authorName || "Otech member",
+                        handle: "",
+                        time: formatDate(post.createdAt),
+                        avatar: post.authorAvatarUrl || "",
+                        images: post.imageUrls || [],
+                        title: "Group post",
+                        copy: post.content,
+                        price: "",
+                        likes: 0,
+                        comments: 0,
+                        tag: "",
+                        shares: 0,
+                        likedByCurrentUser: false,
+                      }}
+                      user={user}
+                      onOpenProfile={onOpenProfile}
+                      readOnly
+                      showEngagement={false}
+                      headerActions={
+                        <>
                           {post.status === "PENDING" && (
                             <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">
                               Pending approval
@@ -1016,20 +1058,9 @@ export default function GroupsScreen({
                               </button>
                             </>
                           )}
-                        </div>
-                      </div>
-                      <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-700 dark:text-slate-200">
-                        {post.content}
-                      </p>
-                      {post.imageUrls?.map((image) => (
-                        <img
-                          key={image}
-                          src={image}
-                          alt=""
-                          className="mt-3 max-h-120 w-full rounded-xl object-cover"
-                        />
-                      ))}
-                    </article>
+                        </>
+                      }
+                    />
                   ))}
                 </div>
                 {!posts.length && !error && (

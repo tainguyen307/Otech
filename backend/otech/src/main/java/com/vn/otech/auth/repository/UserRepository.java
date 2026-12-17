@@ -30,6 +30,10 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     @EntityGraph(attributePaths = "role")
     Page<User> findAll(Specification<User> specification, Pageable pageable);
 
+    @EntityGraph(attributePaths = "role")
+    Page<User> findByStatusAndFullNameContainingIgnoreCase(
+            AccountStatus status, String fullName, Pageable pageable);
+
     long countByStatus(AccountStatus status);
 
     long countByRole_Name(RoleName name);

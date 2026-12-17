@@ -51,11 +51,11 @@ public class SecurityConfig {
 			.httpBasic(httpBasic -> httpBasic.disable())
 			.authorizeHttpRequests(authorize -> authorize
 				.requestMatchers("/", "/error", "/api/auth/**", "/ws", "/ws/**", "/actuator/health/**").permitAll()
-				.requestMatchers(HttpMethod.GET, "/api/groups/mine", "/api/groups/*/join-requests",
+				.requestMatchers(HttpMethod.GET, "/api/groups/mine", "/api/groups/joined", "/api/groups/*/join-requests",
 						"/api/groups/*/posts/pending").authenticated()
 				.requestMatchers(HttpMethod.GET, "/api/products/*/review-eligibility").authenticated()
 				.requestMatchers(HttpMethod.GET, "/api/posts/**", "/api/products/**", "/api/categories/**",
-						"/api/groups/**", "/api/profiles/**").permitAll()
+						"/api/groups/**", "/api/profiles/**", "/api/search/**").permitAll()
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.requestMatchers("/api/manager/**").hasAnyRole("MANAGER", "ADMIN")
 				.requestMatchers("/api/user/**").hasAnyRole("USER", "MANAGER", "ADMIN")

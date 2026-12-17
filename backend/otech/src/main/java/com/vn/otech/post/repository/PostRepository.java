@@ -1,6 +1,7 @@
 package com.vn.otech.post.repository;
 
 import com.vn.otech.entity.Post;
+import com.vn.otech.entity.AccountStatus;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -16,6 +17,10 @@ public interface PostRepository extends JpaRepository<Post, UUID>, JpaSpecificat
 
     @EntityGraph(attributePaths = "author")
     List<Post> findByAuthor_IdAndHiddenFalseOrderByCreatedAtDesc(UUID authorId);
+
+    @EntityGraph(attributePaths = "author")
+    Page<Post> findByHiddenFalseAndContentContainingIgnoreCaseAndAuthor_StatusOrderByCreatedAtDesc(
+            String content, AccountStatus status, Pageable pageable);
 
     @Override
     @EntityGraph(attributePaths = "author")
