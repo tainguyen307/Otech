@@ -144,7 +144,7 @@ public class AuthService {
 
     public void requestPasswordReset(ForgotPasswordRequest request) {
         User user = userRepository.findByEmailIgnoreCase(request.email().trim()).orElse(null);
-        if (user == null) {
+        if (user == null || user.getStatus() == AccountStatus.LOCKED || user.getStatus() == AccountStatus.DELETED) {
             return;
         }
         String rawToken = Integer.toString(100000 + secureRandom.nextInt(900000));

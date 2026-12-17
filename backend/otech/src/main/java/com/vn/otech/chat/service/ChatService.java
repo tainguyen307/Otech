@@ -1,6 +1,7 @@
 package com.vn.otech.chat.service;
 
 import com.vn.otech.auth.repository.UserRepository;
+import com.vn.otech.billing.service.BillingClock;
 import com.vn.otech.chat.dto.ConversationCreateRequest;
 import com.vn.otech.chat.dto.ConversationResponse;
 import com.vn.otech.chat.dto.MessagePageResponse;
@@ -20,15 +21,24 @@ import com.vn.otech.entity.NotificationType;
 import com.vn.otech.entity.Product;
 import com.vn.otech.entity.ProductStatus;
 import com.vn.otech.entity.User;
+import com.vn.otech.market.dto.ConversationProductChangeRequestResponse;
+import com.vn.otech.market.entity.ConversationProductChangeRequest;
+import com.vn.otech.market.entity.ConversationProductChangeRequestStatus;
+import com.vn.otech.market.entity.ProductTransaction;
+import com.vn.otech.market.entity.ProductTransactionStatus;
+import com.vn.otech.market.repository.ConversationProductChangeRequestRepository;
 import com.vn.otech.market.repository.ProductImageRepository;
 import com.vn.otech.market.repository.ProductRepository;
+import com.vn.otech.market.repository.ProductTransactionRepository;
 import com.vn.otech.notification.service.NotificationService;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,6 +60,9 @@ public class ChatService {
     private static final int MAX_MESSAGE_PAGE_SIZE = 100;
 
     private final ConversationRepository conversationRepository;
+    private final ProductTransactionRepository transactionRepository;
+    private final ConversationProductChangeRequestRepository productChangeRequestRepository;
+    private final BillingClock billingClock;
     private final ConversationParticipantRepository participantRepository;
     private final MessageRepository messageRepository;
     private final ProductRepository productRepository;
@@ -61,6 +74,9 @@ public class ChatService {
 
     public ChatService(ConversationRepository conversationRepository,
                        ConversationParticipantRepository participantRepository,
+                       ProductTransactionRepository transactionRepository,
+                       ConversationProductChangeRequestRepository productChangeRequestRepository,
+                       BillingClock billingClock,
                        MessageRepository messageRepository,
                        ProductRepository productRepository,
                        ProductImageRepository productImageRepository,
@@ -70,6 +86,9 @@ public class ChatService {
                        NotificationService notificationService) {
         this.conversationRepository = conversationRepository;
         this.participantRepository = participantRepository;
+        this.transactionRepository = transactionRepository;
+        this.productChangeRequestRepository = productChangeRequestRepository;
+        this.billingClock = billingClock;
         this.messageRepository = messageRepository;
         this.productRepository = productRepository;
         this.productImageRepository = productImageRepository;
@@ -118,6 +137,98 @@ public class ChatService {
             participantRepository.saveAll(List.of(
                     participant(conversation, currentUser),
                     participant(conversation, recipient)));
+        } else {
+            conversation = conversationRepository.findByIdForUpdate(conversation.getId())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "Conversation not found"));
+            if (product != null) {
+                if (product.getStatus() != ProductStatus.SELLING) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "This listing is no longer available");
+                }
+                List<ConversationParticipant> participants =
+                        participantRepository.findByConversation_IdIn(List.of(conversation.getId()));
+                Product currentProduct = conversation.getProduct();
+                ProductTransaction pendingTransaction = transactionRepository
+                        .findByConversationIdAndStatusForUpdate(
+                                conversation.getId(), ProductTransactionStatus.PENDING)
+                        .orElse(null);
+                ConversationProductChangeRequest pendingRequest = productChangeRequestRepository
+                        .findFirstByConversation_IdAndStatusOrderByCreatedAtDescIdDesc(
+                                conversation.getId(), ConversationProductChangeRequestStatus.PENDING)
+                        .orElse(null);
+
+                if (pendingTransaction != null
+                        && (currentProduct == null
+                                || !currentProduct.getSeller().getId().equals(recipient.getId()))) {
+                    if (!pendingTransaction.getBuyer().getId().equals(currentUser.getId())
+                            || !pendingTransaction.getSeller().getId().equals(recipient.getId())
+                            || !pendingTransaction.getProduct().getSeller().getId().equals(recipient.getId())) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                "The active transaction does not match this conversation's seller");
+                    }
+                    currentProduct = pendingTransaction.getProduct();
+                    conversation.setProduct(currentProduct);
+                    conversationRepository.saveAndFlush(conversation);
+                }
+                boolean sameProduct = currentProduct != null
+                        && currentProduct.getId().equals(product.getId());
+
+                if (sameProduct) {
+                    if (pendingRequest != null
+                            && pendingRequest.getRequestedBy().getId().equals(currentUser.getId())) {
+                        pendingRequest.setStatus(ConversationProductChangeRequestStatus.REPLACED);
+                        pendingRequest.setRespondedAt(billingClock.now());
+                        productChangeRequestRepository.saveAndFlush(pendingRequest);
+                    }
+                } else if (pendingTransaction != null) {
+                    if (currentProduct == null
+                            || !pendingTransaction.getProduct().getId().equals(currentProduct.getId())
+                            || !pendingTransaction.getBuyer().getId().equals(currentUser.getId())
+                            || !pendingTransaction.getSeller().getId().equals(recipient.getId())
+                            || participants.size() != 2) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                "Only the buyer can request a product change for this transaction");
+                    }
+                    if (pendingRequest != null
+                            && pendingRequest.getRequestedProduct().getId().equals(product.getId())) {
+                        return listConversations(email).stream()
+                                .filter(item -> item.participant() != null
+                                        && item.participant().id().equals(recipient.getId()))
+                                .findFirst()
+                                .orElseThrow(() -> new ResponseStatusException(
+                                        HttpStatus.INTERNAL_SERVER_ERROR, "Could not load the conversation"));
+                    }
+                    if (pendingRequest != null) {
+                        pendingRequest.setStatus(ConversationProductChangeRequestStatus.REPLACED);
+                        pendingRequest.setRespondedAt(billingClock.now());
+                        productChangeRequestRepository.saveAndFlush(pendingRequest);
+                    }
+                    ConversationProductChangeRequest changeRequest =
+                            new ConversationProductChangeRequest();
+                    changeRequest.setConversation(conversation);
+                    changeRequest.setCurrentProduct(currentProduct);
+                    changeRequest.setRequestedProduct(product);
+                    changeRequest.setRequestedBy(currentUser);
+                    productChangeRequestRepository.saveAndFlush(changeRequest);
+                    notificationService.create(
+                            recipient,
+                            NotificationType.MESSAGE,
+                            "Product change request",
+                            currentUser.getFullName() + " requested " + product.getTitle()
+                                    + " instead of " + currentProduct.getTitle(),
+                            conversation.getId());
+                } else {
+                    if (pendingRequest != null) {
+                        pendingRequest.setStatus(ConversationProductChangeRequestStatus.REPLACED);
+                        pendingRequest.setRespondedAt(billingClock.now());
+                        productChangeRequestRepository.saveAndFlush(pendingRequest);
+                    }
+                    conversation.setProduct(product);
+                    conversationRepository.saveAndFlush(conversation);
+                    transactionRepository.saveAndFlush(
+                            newTransaction(conversation, product, currentUser, recipient));
+                }
+            }
         }
         return listConversations(email).stream()
                 .filter(item -> item.participant() != null && item.participant().id().equals(recipient.getId()))
@@ -145,7 +256,19 @@ public class ChatService {
                         conversationIds, currentUser.getId()).stream()
                 .collect(Collectors.toMap(row -> (UUID) row[0], row -> (Long) row[1]));
 
-        Map<UUID, String> productImages = loadProductImages(conversations);
+        List<ConversationProductChangeRequest> changeRequests =
+                productChangeRequestRepository.findByConversation_IdInOrderByCreatedAtDescIdDesc(conversationIds);
+        Map<UUID, ConversationProductChangeRequest> latestChangeRequests = new LinkedHashMap<>();
+        changeRequests.forEach(request -> {
+            UUID requestConversationId = request.getConversation().getId();
+            ConversationProductChangeRequest previous = latestChangeRequests.get(requestConversationId);
+            if (previous == null
+                    || (request.getStatus() == ConversationProductChangeRequestStatus.PENDING
+                            && previous.getStatus() != ConversationProductChangeRequestStatus.PENDING)) {
+                latestChangeRequests.put(requestConversationId, request);
+            }
+        });
+        Map<UUID, String> productImages = loadProductImages(conversations, latestChangeRequests.values());
         List<ConversationResponse> responses = conversations.stream()
                 .map(conversation -> toConversationResponse(
                         conversation,
@@ -153,7 +276,8 @@ public class ChatService {
                         participantsByConversation.getOrDefault(conversation.getId(), List.of()),
                         lastMessages.get(conversation.getId()),
                         unreadCounts.getOrDefault(conversation.getId(), 0L),
-                        productImages))
+                        productImages,
+                        latestChangeRequests.get(conversation.getId())))
                 .sorted(Comparator.comparing(
                         item -> item.lastMessage() == null ? item.createdAt() : item.lastMessage().createdAt(),
                         Comparator.nullsLast(Comparator.reverseOrder())))
@@ -280,7 +404,8 @@ public class ChatService {
             List<ConversationParticipant> participants,
             Message lastMessage,
             long unreadCount,
-            Map<UUID, String> productImages) {
+            Map<UUID, String> productImages,
+            ConversationProductChangeRequest changeRequest) {
         User otherUser = participants.stream()
                 .map(ConversationParticipant::getUser)
                 .filter(user -> !user.getId().equals(currentUserId))
@@ -304,24 +429,76 @@ public class ChatService {
                 productPreview,
                 messagePreview,
                 unreadCount,
-                conversation.getCreatedAt());
+                conversation.getCreatedAt(),
+                changeRequest == null || !matchesCurrentProduct(conversation, changeRequest)
+                        ? null
+                        : toChangeRequestResponse(changeRequest, productImages));
     }
 
-    private Map<UUID, String> loadProductImages(List<Conversation> conversations) {
-        List<UUID> productIds = conversations.stream()
+    private boolean matchesCurrentProduct(
+            Conversation conversation, ConversationProductChangeRequest changeRequest) {
+        Product attachedProduct = conversation.getProduct();
+        if (attachedProduct == null) return false;
+        Product expectedProduct = changeRequest.getStatus() == ConversationProductChangeRequestStatus.APPROVED
+                ? changeRequest.getRequestedProduct()
+                : changeRequest.getCurrentProduct();
+        return attachedProduct.getId().equals(expectedProduct.getId());
+    }
+
+    private Map<UUID, String> loadProductImages(
+            List<Conversation> conversations, Collection<ConversationProductChangeRequest> changeRequests) {
+        Set<UUID> allProductIds = conversations.stream()
                 .map(Conversation::getProduct)
                 .filter(product -> product != null)
                 .map(Product::getId)
-                .distinct()
-                .toList();
-        if (productIds.isEmpty()) {
+                .collect(Collectors.toCollection(HashSet::new));
+        changeRequests.forEach(request -> {
+            allProductIds.add(request.getCurrentProduct().getId());
+            allProductIds.add(request.getRequestedProduct().getId());
+        });
+        if (allProductIds.isEmpty()) {
             return Map.of();
         }
-        return productImageRepository.findByProductIdInOrderByDisplayOrderAsc(productIds).stream()
+        return productImageRepository.findByProductIdInOrderByDisplayOrderAsc(allProductIds).stream()
                 .collect(Collectors.toMap(
                         image -> image.getProduct().getId(),
                         image -> image.getImageUrl(),
                         (first, ignored) -> first));
+    }
+
+    private ProductTransaction newTransaction(
+            Conversation conversation, Product product, User buyer, User seller) {
+        if (!product.getSeller().getId().equals(seller.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The listing does not belong to this conversation's seller");
+        }
+        ProductTransaction transaction = new ProductTransaction();
+        transaction.setConversation(conversation);
+        transaction.setProduct(product);
+        transaction.setBuyer(buyer);
+        transaction.setSeller(seller);
+        transaction.setStatus(ProductTransactionStatus.PENDING);
+        return transaction;
+    }
+
+    private ConversationProductChangeRequestResponse toChangeRequestResponse(
+            ConversationProductChangeRequest request, Map<UUID, String> productImages) {
+        Product currentProduct = request.getCurrentProduct();
+        Product requestedProduct = request.getRequestedProduct();
+        return new ConversationProductChangeRequestResponse(
+                request.getId(),
+                request.getStatus(),
+                new ConversationProductChangeRequestResponse.ProductSummary(
+                        currentProduct.getId(),
+                        currentProduct.getTitle(),
+                        productImages.get(currentProduct.getId())),
+                new ConversationProductChangeRequestResponse.ProductSummary(
+                        requestedProduct.getId(),
+                        requestedProduct.getTitle(),
+                        productImages.get(requestedProduct.getId())),
+                request.getRequestedBy().getId(),
+                request.getCreatedAt(),
+                request.getRespondedAt());
     }
 
     private MessageResponse toMessageResponse(Message message) {
