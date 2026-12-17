@@ -1,14 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Home, LogOut, Moon, Sun, UserRound } from "lucide-react";
-
-function initials(name) {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
+import Avatar from "./Avatar";
 
 export default function ProfileMenu({
   user,
@@ -40,15 +32,11 @@ export default function ProfileMenu({
         className="flex h-11 items-center gap-2 rounded-xl px-2 transition hover:bg-[#f5f7fa] dark:hover:bg-slate-800"
       >
         <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#dcecff] text-xs font-extrabold text-[#087cf5]">
-          {user.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            initials(displayName)
-          )}
+          <Avatar
+            src={user.avatarUrl}
+            name={displayName}
+            className="h-full w-full"
+          />
         </span>
         <span className="hidden max-w-32.5 truncate text-left text-sm font-bold text-[#172238] dark:text-white sm:block">
           {displayName}

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Camera, Mail, Save, ShieldCheck, UserRound } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import Avatar from "../components/Avatar";
 
 const tabs = ["Overview", "Listings", "Saved"];
 
@@ -129,16 +130,12 @@ export default function ProfileScreen({ user, onUpdateUser, onSignOut }) {
           <div className="px-6 sm:px-8">
             <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
               <div className="relative">
-                <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-[#087cf5] text-3xl font-black text-white shadow-md dark:border-slate-900">
-                  {user.avatarUrl ? (
-                    <img
-                      src={user.avatarUrl}
-                      alt="Profile"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    displayName.slice(0, 2).toUpperCase()
-                  )}
+                <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-[#087cf5] text-3xl font-black text-white shadow-md dark:border-slate-900">
+                  <Avatar
+                    src={user.avatarUrl}
+                    name={displayName}
+                    className="h-full w-full"
+                  />
                 </div>
                 <button
                   type="button"

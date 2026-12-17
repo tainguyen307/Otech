@@ -8,7 +8,7 @@ export default function Avatar({ src, name, className = "h-10 w-10" }) {
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#eaf3ff] text-lg font-bold text-[#087cf5] dark:bg-slate-800 ${className}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#dae8fa] font-bold text-[#087cf5] @container-size dark:bg-slate-800 ${className}`}
     >
       {showImage ? (
         <img
@@ -18,7 +18,7 @@ export default function Avatar({ src, name, className = "h-10 w-10" }) {
           className="h-full w-full object-cover"
         />
       ) : (
-        initial
+        <span className="text-[45cqmin] leading-none">{initial}</span>
       )}
     </div>
   );
