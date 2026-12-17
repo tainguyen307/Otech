@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.vn.otech.auth.repository.UserRepository;
+import com.vn.otech.billing.service.BillingClock;
 import com.vn.otech.chat.dto.MessageSendRequest;
 import com.vn.otech.chat.dto.ConversationCreateRequest;
 import com.vn.otech.chat.repository.ConversationParticipantRepository;
@@ -26,6 +27,12 @@ import com.vn.otech.entity.Product;
 import com.vn.otech.entity.ProductStatus;
 import com.vn.otech.entity.User;
 import com.vn.otech.market.repository.ProductImageRepository;
+import com.vn.otech.market.repository.ProductTransactionRepository;
+import com.vn.otech.market.repository.ConversationProductChangeRequestRepository;
+import com.vn.otech.market.entity.ConversationProductChangeRequest;
+import com.vn.otech.market.entity.ConversationProductChangeRequestStatus;
+import com.vn.otech.market.entity.ProductTransaction;
+import com.vn.otech.market.entity.ProductTransactionStatus;
 import com.vn.otech.market.repository.ProductRepository;
 import com.vn.otech.notification.service.NotificationService;
 import java.nio.charset.StandardCharsets;
@@ -34,6 +41,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,6 +57,9 @@ import org.springframework.web.server.ResponseStatusException;
 class ChatServiceTest {
     @Mock private ConversationRepository conversationRepository;
     @Mock private ConversationParticipantRepository participantRepository;
+    @Mock private ProductTransactionRepository transactionRepository;
+    @Mock private ConversationProductChangeRequestRepository productChangeRequestRepository;
+    @Mock private BillingClock billingClock;
     @Mock private MessageRepository messageRepository;
     @Mock private ProductRepository productRepository;
     @Mock private ProductImageRepository productImageRepository;
@@ -207,10 +218,13 @@ class ChatServiceTest {
         product.setId(productId);
         product.setSeller(recipient);
         product.setStatus(ProductStatus.SELLING);
+        conversation.setProduct(product);
         conversation.setCreatedAt(LocalDateTime.of(2026, 10, 1, 12, 0));
         when(productRepository.findWithSellerAndCategoryById(productId)).thenReturn(Optional.of(product));
         when(conversationRepository.findDirectConversations(sender.getId(), recipient.getId()))
                 .thenReturn(List.of(conversation));
+        when(conversationRepository.findByIdForUpdate(conversation.getId()))
+                .thenReturn(Optional.of(conversation));
         when(participantRepository.findByUser_Id(sender.getId())).thenReturn(List.of(participant(sender)));
         when(participantRepository.findByConversation_IdIn(List.of(conversation.getId())))
                 .thenReturn(List.of(participant(sender), participant(recipient)));
@@ -224,6 +238,128 @@ class ChatServiceTest {
         assertEquals(conversation.getId(), result.id());
         verify(conversationRepository).findDirectConversations(sender.getId(), recipient.getId());
         verify(conversationRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void repairsExistingDirectConversationWithProductFromAnotherSeller() {
+        UUID requestedProductId = UUID.randomUUID();
+        User previousSeller = user("previous-seller@example.com", "Previous seller");
+        Product previousProduct = new Product();
+        previousProduct.setId(UUID.randomUUID());
+        previousProduct.setSeller(previousSeller);
+        Product requestedProduct = new Product();
+        requestedProduct.setId(requestedProductId);
+        requestedProduct.setSeller(recipient);
+        requestedProduct.setStatus(ProductStatus.SELLING);
+        conversation.setProduct(previousProduct);
+        conversation.setCreatedAt(LocalDateTime.of(2026, 12, 1, 10, 0));
+        List<ConversationParticipant> participants = List.of(
+                participantFor(conversation, sender), participantFor(conversation, recipient));
+
+        when(productRepository.findWithSellerAndCategoryById(requestedProductId))
+                .thenReturn(Optional.of(requestedProduct));
+        when(conversationRepository.findDirectConversations(sender.getId(), recipient.getId()))
+                .thenReturn(List.of(conversation));
+        when(conversationRepository.findByIdForUpdate(conversation.getId()))
+                .thenReturn(Optional.of(conversation));
+        when(participantRepository.findByConversation_IdIn(List.of(conversation.getId())))
+                .thenReturn(participants);
+        when(transactionRepository.findByConversationIdAndStatusForUpdate(
+                conversation.getId(), ProductTransactionStatus.PENDING))
+                .thenReturn(Optional.empty());
+        when(productChangeRequestRepository.findFirstByConversation_IdAndStatusOrderByCreatedAtDescIdDesc(
+                conversation.getId(), ConversationProductChangeRequestStatus.PENDING))
+                .thenReturn(Optional.empty());
+        when(conversationRepository.saveAndFlush(conversation)).thenReturn(conversation);
+        when(transactionRepository.saveAndFlush(any(ProductTransaction.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(participantRepository.findByUser_Id(sender.getId()))
+                .thenReturn(List.of(participantFor(conversation, sender)));
+        when(messageRepository.findLatestByConversationIds(List.of(conversation.getId())))
+                .thenReturn(List.of());
+        when(messageRepository.countUnreadByConversationIds(
+                List.of(conversation.getId()), sender.getId())).thenReturn(List.of());
+        when(productChangeRequestRepository.findByConversation_IdInOrderByCreatedAtDescIdDesc(
+                List.of(conversation.getId())))
+                .thenReturn(List.of());
+
+        var result = chatService.createConversation(
+                sender.getEmail(), new ConversationCreateRequest(requestedProductId, null));
+
+        assertEquals(conversation.getId(), result.id());
+        assertEquals(requestedProductId, result.product().id());
+        assertEquals(requestedProductId, conversation.getProduct().getId());
+        verify(transactionRepository).saveAndFlush(any(ProductTransaction.class));
+    }
+
+    @Test
+    void repairsProductFromPendingTransactionBeforeRequestingAnotherListing() {
+        UUID currentProductId = UUID.randomUUID();
+        UUID requestedProductId = UUID.randomUUID();
+        Product currentProduct = new Product();
+        currentProduct.setId(currentProductId);
+        currentProduct.setSeller(recipient);
+        currentProduct.setStatus(ProductStatus.SELLING);
+        Product requestedProduct = new Product();
+        requestedProduct.setId(requestedProductId);
+        requestedProduct.setSeller(recipient);
+        requestedProduct.setStatus(ProductStatus.SELLING);
+        Product staleConversationProduct = new Product();
+        staleConversationProduct.setId(UUID.randomUUID());
+        staleConversationProduct.setSeller(user("previous-seller@example.com", "Previous seller"));
+        conversation.setProduct(staleConversationProduct);
+        conversation.setCreatedAt(LocalDateTime.of(2026, 12, 1, 10, 0));
+        ProductTransaction currentTransaction = new ProductTransaction();
+        currentTransaction.setConversation(conversation);
+        currentTransaction.setProduct(currentProduct);
+        currentTransaction.setBuyer(sender);
+        currentTransaction.setSeller(recipient);
+        currentTransaction.setStatus(ProductTransactionStatus.PENDING);
+        AtomicReference<ConversationProductChangeRequest> savedRequest = new AtomicReference<>();
+        List<ConversationParticipant> participants = List.of(
+                participantFor(conversation, sender), participantFor(conversation, recipient));
+
+        when(productRepository.findWithSellerAndCategoryById(requestedProductId))
+                .thenReturn(Optional.of(requestedProduct));
+        when(conversationRepository.findDirectConversations(sender.getId(), recipient.getId()))
+                .thenReturn(List.of(conversation));
+        when(conversationRepository.findByIdForUpdate(conversation.getId()))
+                .thenReturn(Optional.of(conversation));
+        when(participantRepository.findByConversation_IdIn(List.of(conversation.getId())))
+                .thenReturn(participants);
+        when(transactionRepository.findByConversationIdAndStatusForUpdate(
+                conversation.getId(), ProductTransactionStatus.PENDING))
+                .thenReturn(Optional.of(currentTransaction));
+        when(productChangeRequestRepository.findFirstByConversation_IdAndStatusOrderByCreatedAtDescIdDesc(
+                conversation.getId(), ConversationProductChangeRequestStatus.PENDING))
+                .thenReturn(Optional.empty());
+        when(productChangeRequestRepository.saveAndFlush(any(ConversationProductChangeRequest.class)))
+                .thenAnswer(invocation -> {
+                    ConversationProductChangeRequest saved = invocation.getArgument(0);
+                    saved.setId(UUID.randomUUID());
+                    saved.setCreatedAt(LocalDateTime.of(2026, 12, 1, 10, 1));
+                    savedRequest.set(saved);
+                    return saved;
+                });
+        when(participantRepository.findByUser_Id(sender.getId()))
+                .thenReturn(List.of(participantFor(conversation, sender)));
+        when(messageRepository.findLatestByConversationIds(List.of(conversation.getId())))
+                .thenReturn(List.of());
+        when(messageRepository.countUnreadByConversationIds(
+                List.of(conversation.getId()), sender.getId())).thenReturn(List.of());
+        when(productChangeRequestRepository.findByConversation_IdInOrderByCreatedAtDescIdDesc(
+                List.of(conversation.getId())))
+                .thenAnswer(invocation -> List.of(savedRequest.get()));
+
+        var result = chatService.createConversation(
+                sender.getEmail(), new ConversationCreateRequest(requestedProductId, null));
+
+        assertEquals(conversation.getId(), result.id());
+        assertEquals(currentProductId, conversation.getProduct().getId());
+        assertEquals(ConversationProductChangeRequestStatus.PENDING, result.productChangeRequest().status());
+        assertEquals(requestedProductId, result.productChangeRequest().requestedProduct().id());
+        assertEquals(sender.getId(), result.productChangeRequest().requestedBy());
+        verify(transactionRepository, never()).saveAndFlush(any(ProductTransaction.class));
     }
 
     @Test

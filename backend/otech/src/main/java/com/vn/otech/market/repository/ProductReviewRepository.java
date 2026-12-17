@@ -23,4 +23,8 @@ public interface ProductReviewRepository extends JpaRepository<ProductReview, UU
     List<ProductReview> findByProduct_IdOrderByCreatedAtDesc(UUID productId);
 
     Optional<ProductReview> findByTransaction_Id(UUID transactionId);
+
+    Optional<ProductReview> findByProduct_IdAndReviewer_Id(UUID productId, UUID reviewerId);
+
+    boolean existsByProduct_IdAndReviewer_Id(UUID productId, UUID reviewerId);
 }

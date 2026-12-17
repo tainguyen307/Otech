@@ -96,7 +96,7 @@ export default function ProductCard({
           </div>
         </div>
       </button>
-      <div className="flex gap-2 px-4 pb-4">
+      <div className="flex flex-wrap gap-2 px-4 pb-4">
         {isOwner ? (
           <>
             <button
@@ -108,13 +108,22 @@ export default function ProductCard({
               Edit
             </button>
             {product.status === "SELLING" ? (
-              <button
-                type="button"
-                onClick={onOpenMessages}
-                className="min-h-10 flex-1 rounded-xl bg-[#eaf3ff] px-3 text-xs font-bold text-[#087cf5] hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950"
-              >
-                Confirm sale
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenMessages}
+                  className="min-h-10 flex-1 rounded-xl bg-[#eaf3ff] px-3 text-xs font-bold text-[#087cf5] hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950"
+                >
+                  Confirm sale
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStatusChange("SOLD")}
+                  className="min-h-10 flex-1 rounded-xl border border-[#dfe6ef] px-3 text-xs font-bold text-[#526078] hover:bg-[#f5f7fa] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  Mark sold
+                </button>
+              </>
             ) : (
               <button
                 type="button"

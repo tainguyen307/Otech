@@ -73,13 +73,13 @@ export default function MessagesScreen({
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
   const [chatError, setChatError] = useState("");
-  const [productTransaction, setProductTransaction] = useState(null);
+  const [transactionState, setTransactionState] = useState(null);
   const [transactionRefreshKey, setTransactionRefreshKey] = useState(0);
   const [transactionActionLoading, setTransactionActionLoading] =
     useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
-  const [reviewedConversationId, setReviewedConversationId] = useState("");
+  const [chatReviewPromptId, setChatReviewPromptId] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const clientRef = useRef(null);
   const selectedIdRef = useRef("");
@@ -90,10 +90,29 @@ export default function MessagesScreen({
   const appliedInitialIdRef = useRef("");
   const conversation = conversations.find((item) => item.id === selectedId);
   const conversationProductId = conversation?.product?.id;
+  const transactionStateMatchesSelection =
+    transactionState?.conversationId === selectedId &&
+    transactionState?.productId === conversationProductId;
+  const transactionLoaded = Boolean(transactionStateMatchesSelection);
+  const productTransactions = transactionLoaded ? transactionState.items : [];
   const activeTransaction =
-    conversation?.product?.id === productTransaction?.productId
-      ? productTransaction
-      : null;
+    productTransactions.find(
+      (transaction) =>
+        transaction.status === "PENDING" &&
+        transaction.productId === conversationProductId,
+    ) ||
+    productTransactions.find(
+      (transaction) => transaction.productId === conversationProductId,
+    ) ||
+    null;
+  const reviewableTransactions = productTransactions.filter(
+    (transaction) =>
+      transaction.status === "COMPLETED" &&
+      transaction.productId === conversationProductId &&
+      transaction.currentUserIsBuyer &&
+      transaction.id === chatReviewPromptId &&
+      !transaction.reviewSubmitted,
+  );
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -317,11 +336,10 @@ export default function MessagesScreen({
   useEffect(() => {
     if (!selectedId || !conversationProductId) return undefined;
     const controller = new AbortController();
-    apiFetch(`/conversations/${selectedId}/transaction`, {
+    apiFetch(`/conversations/${selectedId}/transactions`, {
       signal: controller.signal,
     })
       .then(async (response) => {
-        if (response.status === 204) return null;
         if (!response.ok)
           throw new Error(
             await apiErrorMessage(
@@ -331,8 +349,13 @@ export default function MessagesScreen({
           );
         return response.json();
       })
-      .then((transaction) => {
-        if (!controller.signal.aborted) setProductTransaction(transaction);
+      .then((transactions) => {
+        if (!controller.signal.aborted)
+          setTransactionState({
+            conversationId: selectedId,
+            productId: conversationProductId,
+            items: Array.isArray(transactions) ? transactions : [],
+          });
       })
       .catch((requestError) => {
         if (requestError.name !== "AbortError" && !controller.signal.aborted) {
@@ -526,7 +549,28 @@ export default function MessagesScreen({
           ),
         );
       const result = await response.json();
-      setProductTransaction(result);
+      if (
+        result.status === "COMPLETED" &&
+        result.currentUserIsBuyer &&
+        !result.reviewSubmitted
+      ) {
+        setChatReviewPromptId(result.id);
+      }
+      setTransactionState((current) => {
+        const items =
+          current?.conversationId === selectedId &&
+          current?.productId === result.productId
+            ? current.items
+            : [];
+        return {
+          conversationId: selectedId,
+          productId: result.productId,
+          items: [
+            result,
+            ...items.filter((transaction) => transaction.id !== result.id),
+          ],
+        };
+      });
     } catch (requestError) {
       setChatError(
         requestError.message || "Could not confirm this transaction.",
@@ -536,13 +580,71 @@ export default function MessagesScreen({
     }
   }
 
-  async function submitProductReview(event) {
+  async function cancelTransaction() {
+    if (
+      !selectedId ||
+      activeTransaction?.status !== "PENDING" ||
+      transactionActionLoading
+    ) {
+      return;
+    }
+    setTransactionActionLoading(true);
+    setChatError("");
+    try {
+      const response = await apiFetch(
+        `/conversations/${selectedId}/transaction/cancel`,
+        { method: "POST" },
+      );
+      if (!response.ok)
+        throw new Error(
+          await apiErrorMessage(response, "Could not cancel this transaction."),
+        );
+      const result = await response.json();
+      setTransactionState((current) => {
+        const items =
+          current?.conversationId === selectedId &&
+          current?.productId === result.productId
+            ? current.items
+            : [];
+        return {
+          conversationId: selectedId,
+          productId: result.productId,
+          items: [
+            result,
+            ...items.filter((transaction) => transaction.id !== result.id),
+          ],
+        };
+      });
+      setConversations((current) =>
+        current.map((item) =>
+          item.id === selectedId &&
+          item.productChangeRequest?.status === "PENDING"
+            ? {
+                ...item,
+                productChangeRequest: {
+                  ...item.productChangeRequest,
+                  status: "REPLACED",
+                },
+              }
+            : item,
+        ),
+      );
+    } catch (requestError) {
+      setChatError(
+        requestError.message || "Could not cancel this transaction.",
+      );
+    } finally {
+      setTransactionActionLoading(false);
+    }
+  }
+
+  async function submitProductReview(event, transactionId) {
     event.preventDefault();
     setTransactionActionLoading(true);
     setChatError("");
     try {
       const response = await apiFetch(
-        `/conversations/${selectedId}/product-review`,
+        `/conversations/${selectedId}/transactions/${transactionId}/product-review`,
         {
           method: "POST",
           body: JSON.stringify({
@@ -556,11 +658,19 @@ export default function MessagesScreen({
           await apiErrorMessage(response, "Could not submit your review."),
         );
       await response.json();
-      setReviewedConversationId(selectedId);
-      setProductTransaction((current) =>
-        current?.productId === conversation?.product?.id
-          ? { ...current, reviewSubmitted: true }
-          : current,
+      setChatReviewPromptId(null);
+      setTransactionState((current) =>
+        current?.conversationId !== selectedId ||
+        current?.productId !== conversationProductId
+          ? current
+          : {
+              ...current,
+              items: current.items.map((transaction) =>
+                transaction.id === transactionId
+                  ? { ...transaction, reviewSubmitted: true }
+                  : transaction,
+              ),
+            },
       );
     } catch (requestError) {
       setChatError(requestError.message || "Could not submit your review.");
@@ -569,8 +679,93 @@ export default function MessagesScreen({
     }
   }
 
+  async function respondToProductChange(approve) {
+    const changeRequest = conversation?.productChangeRequest;
+    if (!selectedId || !changeRequest || transactionActionLoading) return;
+    setTransactionActionLoading(true);
+    setChatError("");
+    try {
+      const action = approve ? "approve" : "reject";
+      const response = await apiFetch(
+        `/conversations/${selectedId}/product-change-requests/${changeRequest.id}/${action}`,
+        { method: "POST" },
+      );
+      if (!response.ok)
+        throw new Error(
+          await apiErrorMessage(
+            response,
+            "Could not respond to the product change.",
+          ),
+        );
+      const updatedRequest = await response.json();
+      setConversations((current) =>
+        current.map((item) =>
+          item.id === selectedId
+            ? {
+                ...item,
+                productChangeRequest: updatedRequest,
+                product:
+                  updatedRequest.status === "APPROVED"
+                    ? updatedRequest.requestedProduct
+                    : item.product,
+              }
+            : item,
+        ),
+      );
+      setTransactionRefreshKey((value) => value + 1);
+    } catch (requestError) {
+      setChatError(
+        requestError.message || "Could not respond to the product change.",
+      );
+    } finally {
+      setTransactionActionLoading(false);
+    }
+  }
+
+  async function refreshProductChangeRequest() {
+    if (!selectedId || transactionActionLoading) return;
+    setTransactionActionLoading(true);
+    setChatError("");
+    try {
+      const response = await apiFetch(
+        `/conversations/${selectedId}/product-change-request`,
+      );
+      if (response.status !== 204 && !response.ok)
+        throw new Error(
+          await apiErrorMessage(
+            response,
+            "Could not refresh the product change.",
+          ),
+        );
+      const updatedRequest =
+        response.status === 204 ? null : await response.json();
+      setConversations((current) =>
+        current.map((item) =>
+          item.id === selectedId
+            ? {
+                ...item,
+                productChangeRequest: updatedRequest,
+                product:
+                  updatedRequest?.status === "APPROVED"
+                    ? updatedRequest.requestedProduct
+                    : item.product,
+              }
+            : item,
+        ),
+      );
+      setTransactionRefreshKey((value) => value + 1);
+    } catch (requestError) {
+      setChatError(
+        requestError.message || "Could not refresh the product change.",
+      );
+    } finally {
+      setTransactionActionLoading(false);
+    }
+  }
+
   function selectConversation(id) {
     setSelectedId(id);
+    setChatReviewPromptId(null);
     setChatError("");
   }
 
@@ -724,7 +919,10 @@ export default function MessagesScreen({
               <>
                 <header className="flex min-h-18.5 items-center gap-3 border-b border-[#eef1f5] px-3 py-3 dark:border-slate-800 sm:px-5">
                   <button
-                    onClick={() => setSelectedId("")}
+                    onClick={() => {
+                      setSelectedId("");
+                      setChatReviewPromptId(null);
+                    }}
                     aria-label="Back to conversations"
                     className="rounded-xl p-2 text-[#718097] hover:bg-[#f5f7fa] dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
                   >
@@ -746,7 +944,9 @@ export default function MessagesScreen({
                     <button
                       type="button"
                       disabled={!conversation.participant?.id}
-                      onClick={() => onOpenProfile(conversation.participant?.id)}
+                      onClick={() =>
+                        onOpenProfile(conversation.participant?.id)
+                      }
                       className="block max-w-full truncate text-left text-sm font-extrabold text-[#172238] hover:text-[#087cf5] disabled:cursor-default disabled:hover:text-inherit dark:text-white"
                     >
                       {conversation.participant?.fullName || "Otech member"}
@@ -773,6 +973,63 @@ export default function MessagesScreen({
                     </p>
                   </div>
                 )}
+                {conversation.productChangeRequest && (
+                  <section
+                    aria-label="Product change request"
+                    className="border-b border-[#eef1f5] bg-blue-50/60 px-4 py-3 dark:border-slate-800 dark:bg-blue-950/20"
+                  >
+                    <p className="text-sm font-extrabold text-[#172238] dark:text-white">
+                      Product change request
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-[#526078] dark:text-slate-300">
+                      {conversation.productChangeRequest.status === "PENDING"
+                        ? conversation.productChangeRequest.requestedBy ===
+                          user.id
+                          ? `Waiting for the seller to approve ${conversation.productChangeRequest.requestedProduct.title}.`
+                          : `The buyer wants to change from ${conversation.productChangeRequest.currentProduct.title} to ${conversation.productChangeRequest.requestedProduct.title}.`
+                        : conversation.productChangeRequest.status ===
+                            "APPROVED"
+                          ? `The seller approved the change to ${conversation.productChangeRequest.requestedProduct.title}.`
+                          : conversation.productChangeRequest.status ===
+                              "REJECTED"
+                            ? `The seller declined the change. The conversation remains about ${conversation.productChangeRequest.currentProduct.title}.`
+                            : "This product change request was withdrawn or replaced."}
+                    </p>
+                    {conversation.productChangeRequest.status === "PENDING" &&
+                      activeTransaction?.currentUserIsSeller && (
+                        <div className="mt-2 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => respondToProductChange(true)}
+                            disabled={transactionActionLoading}
+                            className="min-h-9 rounded-lg bg-[#087cf5] px-3 text-xs font-bold text-white disabled:opacity-50"
+                          >
+                            Approve change
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => respondToProductChange(false)}
+                            disabled={transactionActionLoading}
+                            className="min-h-9 rounded-lg border border-[#dfe6ef] px-3 text-xs font-bold text-[#526078] disabled:opacity-50 dark:border-slate-700 dark:text-slate-300"
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      )}
+                    {conversation.productChangeRequest.status === "PENDING" &&
+                      conversation.productChangeRequest.requestedBy ===
+                        user.id && (
+                        <button
+                          type="button"
+                          onClick={refreshProductChangeRequest}
+                          disabled={transactionActionLoading}
+                          className="mt-2 min-h-9 rounded-lg border border-[#dfe6ef] px-3 text-xs font-bold text-[#526078] disabled:opacity-50 dark:border-slate-700 dark:text-slate-300"
+                        >
+                          Refresh request status
+                        </button>
+                      )}
+                  </section>
+                )}
                 {conversation.product && (
                   <section
                     aria-label="Transaction confirmation"
@@ -781,104 +1038,139 @@ export default function MessagesScreen({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-sm font-extrabold text-[#172238] dark:text-white">
-                          {activeTransaction?.status === "COMPLETED"
-                            ? "Transaction completed"
-                            : "Confirm transaction"}
+                          {!transactionLoaded
+                            ? "Loading transaction…"
+                            : activeTransaction?.status === "COMPLETED"
+                              ? "Transaction completed"
+                              : activeTransaction?.status === "CANCELLED"
+                                ? "Transaction cancelled"
+                                : "Confirm transaction"}
                         </p>
                         <p className="mt-1 text-xs leading-5 text-[#718097] dark:text-slate-400">
-                          {activeTransaction?.status === "COMPLETED"
-                            ? "The buyer and seller have confirmed. The listing has been marked as sold."
-                            : `Both parties must confirm. ${activeTransaction?.currentUserConfirmed ? "You have confirmed" : "You have not confirmed"} · ${activeTransaction?.otherPartyConfirmed ? "The other party has confirmed" : "Waiting for the other party"}.`}
+                          {!transactionLoaded
+                            ? "Checking the latest confirmation status."
+                            : activeTransaction?.status === "COMPLETED"
+                              ? `The buyer and seller have confirmed ${activeTransaction?.productTitle}.`
+                              : activeTransaction?.status === "CANCELLED"
+                                ? "This transaction was cancelled. The seller can still manage the listing status."
+                                : `Both parties must confirm. ${activeTransaction?.currentUserConfirmed ? "You have confirmed" : "You have not confirmed"} · ${activeTransaction?.otherPartyConfirmed ? "The other party has confirmed" : "Waiting for the other party"}.`}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {activeTransaction?.status !== "COMPLETED" && (
-                          <button
-                            type="button"
-                            onClick={confirmTransaction}
-                            disabled={
-                              transactionActionLoading ||
-                              activeTransaction?.currentUserConfirmed
-                            }
-                            className="min-h-9 rounded-lg bg-[#087cf5] px-3 text-xs font-bold text-white disabled:opacity-50"
-                          >
-                            {transactionActionLoading
-                              ? "Processing…"
-                              : activeTransaction?.currentUserIsSeller
-                                ? "Confirm sold"
-                                : "Confirm received"}
-                          </button>
-                        )}
-                        {activeTransaction?.status === "PENDING" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setTransactionRefreshKey((value) => value + 1)
-                            }
-                            className="min-h-9 rounded-lg border border-[#dfe6ef] px-3 text-xs font-bold text-[#526078] dark:border-slate-700 dark:text-slate-300"
-                          >
-                            Refresh status
-                          </button>
-                        )}
+                        {transactionLoaded &&
+                          activeTransaction?.status !== "COMPLETED" && (
+                            <button
+                              type="button"
+                              onClick={confirmTransaction}
+                              disabled={
+                                transactionActionLoading ||
+                                activeTransaction?.currentUserConfirmed
+                              }
+                              className="min-h-9 rounded-lg bg-[#087cf5] px-3 text-xs font-bold text-white disabled:opacity-50"
+                            >
+                              {transactionActionLoading
+                                ? "Processing…"
+                                : activeTransaction?.status === "CANCELLED"
+                                  ? "Start new transaction"
+                                  : activeTransaction?.currentUserIsSeller
+                                    ? "Confirm transaction"
+                                    : "Confirm received"}
+                            </button>
+                          )}
+                        {transactionLoaded &&
+                          activeTransaction?.status === "PENDING" && (
+                            <button
+                              type="button"
+                              onClick={cancelTransaction}
+                              disabled={transactionActionLoading}
+                              className="min-h-9 rounded-lg border border-rose-200 px-3 text-xs font-bold text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300"
+                            >
+                              {transactionActionLoading
+                                ? "Processing…"
+                                : "Cancel transaction"}
+                            </button>
+                          )}
+                        {transactionLoaded &&
+                          activeTransaction?.status === "PENDING" && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTransactionRefreshKey((value) => value + 1)
+                              }
+                              className="min-h-9 rounded-lg border border-[#dfe6ef] px-3 text-xs font-bold text-[#526078] dark:border-slate-700 dark:text-slate-300"
+                            >
+                              Refresh status
+                            </button>
+                          )}
                       </div>
                     </div>
-                    {activeTransaction?.status === "COMPLETED" &&
-                      activeTransaction.currentUserIsBuyer &&
-                      !activeTransaction.reviewSubmitted &&
-                      reviewedConversationId !== selectedId && (
-                        <form
-                          onSubmit={submitProductReview}
-                          className="mt-3 grid gap-2 border-t border-[#eef1f5] pt-3 sm:grid-cols-[150px_1fr_auto] dark:border-slate-800"
-                        >
-                          <label className="text-xs font-bold text-[#526078] dark:text-slate-300">
-                            Product rating
-                            <select
-                              value={reviewRating}
-                              onChange={(event) =>
-                                setReviewRating(Number(event.target.value))
-                              }
-                              className="mt-1 min-h-9 w-full rounded-lg border border-[#dfe6ef] bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"
-                            >
-                              {[5, 4, 3, 2, 1].map((rating) => (
-                                <option key={rating} value={rating}>
-                                  {rating} / 5
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <label className="text-xs font-bold text-[#526078] dark:text-slate-300">
-                            Review (optional)
-                            <input
-                              value={reviewComment}
-                              onChange={(event) =>
-                                setReviewComment(event.target.value)
-                              }
-                              maxLength="1000"
-                              className="mt-1 min-h-9 w-full rounded-lg border border-[#dfe6ef] bg-white px-3 text-sm font-normal dark:border-slate-700 dark:bg-slate-950"
-                              placeholder="Share your honest experience"
-                            />
-                          </label>
-                          <button
-                            type="submit"
-                            disabled={transactionActionLoading}
-                            className="self-end min-h-9 rounded-lg border border-[#dfe6ef] px-3 text-xs font-bold text-[#087cf5] disabled:opacity-50 dark:border-slate-700"
+                    {reviewableTransactions.map((transaction) => (
+                      <form
+                        key={transaction.id}
+                        onSubmit={(event) =>
+                          submitProductReview(event, transaction.id)
+                        }
+                        className="mt-3 grid gap-2 border-t border-[#eef1f5] pt-3 sm:grid-cols-[150px_1fr_auto] dark:border-slate-800"
+                      >
+                        <p className="text-xs font-bold text-[#526078] dark:text-slate-300 sm:col-span-3">
+                          Review completed purchase: {transaction.productTitle}
+                        </p>
+                        <label className="text-xs font-bold text-[#526078] dark:text-slate-300">
+                          Product rating
+                          <select
+                            value={reviewRating}
+                            onChange={(event) =>
+                              setReviewRating(Number(event.target.value))
+                            }
+                            className="mt-1 min-h-9 w-full rounded-lg border border-[#dfe6ef] bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                           >
-                            {transactionActionLoading
-                              ? "Submitting…"
-                              : "Submit review"}
-                          </button>
-                        </form>
-                      )}
-                    {activeTransaction?.status === "COMPLETED" &&
-                      (activeTransaction.reviewSubmitted ||
-                        reviewedConversationId === selectedId) && (
+                            {[5, 4, 3, 2, 1].map((rating) => (
+                              <option key={rating} value={rating}>
+                                {rating} / 5
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="text-xs font-bold text-[#526078] dark:text-slate-300">
+                          Review (optional)
+                          <input
+                            value={reviewComment}
+                            onChange={(event) =>
+                              setReviewComment(event.target.value)
+                            }
+                            maxLength="1000"
+                            className="mt-1 min-h-9 w-full rounded-lg border border-[#dfe6ef] bg-white px-3 text-sm font-normal dark:border-slate-700 dark:bg-slate-950"
+                            placeholder="Share your honest experience"
+                          />
+                        </label>
+                        <button
+                          type="submit"
+                          disabled={transactionActionLoading}
+                          className="self-end min-h-9 rounded-lg border border-[#dfe6ef] px-3 text-xs font-bold text-[#087cf5] disabled:opacity-50 dark:border-slate-700"
+                        >
+                          {transactionActionLoading
+                            ? "Submitting…"
+                            : "Submit review"}
+                        </button>
+                      </form>
+                    ))}
+                    {productTransactions
+                      .filter(
+                        (transaction) =>
+                          transaction.status === "COMPLETED" &&
+                          transaction.currentUserIsBuyer &&
+                          transaction.reviewSubmitted,
+                      )
+                      .map((transaction) => (
                         <p
+                          key={`reviewed-${transaction.id}`}
                           role="status"
                           className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
                         >
-                          Verified product review submitted.
+                          Verified review submitted for{" "}
+                          {transaction.productTitle}.
                         </p>
-                      )}
+                      ))}
                   </section>
                 )}
                 {chatError && (

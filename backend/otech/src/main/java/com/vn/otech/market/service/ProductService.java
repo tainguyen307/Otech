@@ -163,10 +163,6 @@ public class ProductService {
     @Transactional
     public ProductResponse updateStatus(String email, UUID productId, ProductStatusRequest request,
                                         Collection<String> authorities) {
-        if (request.status() == ProductStatus.SOLD) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Complete a buyer-and-seller confirmation in the product conversation to mark a listing sold");
-        }
         Product product = findProduct(productId);
         requireOwnerOrManager(product, email, authorities);
         product.setStatus(request.status());
