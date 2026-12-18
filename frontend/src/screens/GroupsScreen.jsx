@@ -250,6 +250,77 @@ function GroupAvatar({ group }) {
   );
 }
 
+function GroupModerationPost({
+  post,
+  user,
+  onAuth,
+  onOpenProfile,
+  onReview,
+  onHide,
+  onRestore,
+  hidden = false,
+}) {
+  return (
+    <PostCard
+      post={post}
+      user={user}
+      onAuth={onAuth}
+      onOpenProfile={onOpenProfile}
+      readOnly
+      showReport={false}
+      showEngagement={false}
+      headerActions={
+        <>
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs font-bold ${hidden ? "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200" : post.status === "PENDING" ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}
+          >
+            {hidden
+              ? `Hidden · ${post.status.toLowerCase()}`
+              : post.status === "PENDING"
+                ? "Pending approval"
+                : "Rejected"}
+          </span>
+          {!hidden && post.status !== "APPROVED" && (
+            <button
+              type="button"
+              onClick={() => onReview(post.id, "APPROVED")}
+              className="text-xs font-bold text-emerald-700"
+            >
+              Approve
+            </button>
+          )}
+          {!hidden && post.status === "PENDING" && (
+            <button
+              type="button"
+              onClick={() => onReview(post.id, "REJECTED")}
+              className="text-xs font-bold text-rose-700"
+            >
+              Reject
+            </button>
+          )}
+          {hidden ? (
+            <button
+              type="button"
+              onClick={() => onRestore(post.id)}
+              className="text-xs font-bold text-emerald-700"
+            >
+              Restore
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onHide(post.id)}
+              className="text-xs font-bold text-slate-600 dark:text-slate-300"
+            >
+              Hide
+            </button>
+          )}
+        </>
+      }
+    />
+  );
+}
+
 export default function GroupsScreen({
   groupId,
   initialCategoryId = "",
@@ -258,6 +329,9 @@ export default function GroupsScreen({
   user,
   onAuth,
   onOpenProfile,
+  onMessage,
+  saved = [],
+  onSave,
 }) {
   const [groups, setGroups] = useState([]);
   const [myGroups, setMyGroups] = useState([]);
@@ -265,8 +339,14 @@ export default function GroupsScreen({
   const [categories, setCategories] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [posts, setPosts] = useState([]);
+  const [publicGroupPosts, setPublicGroupPosts] = useState([]);
   const [pendingPosts, setPendingPosts] = useState([]);
+  const [rejectedPosts, setRejectedPosts] = useState([]);
+  const [hiddenPosts, setHiddenPosts] = useState([]);
+  const [moderationTab, setModerationTab] = useState("PENDING");
   const [joinRequests, setJoinRequests] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [memberActionId, setMemberActionId] = useState("");
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [categoryId, setCategoryId] = useState(initialCategoryId);
@@ -274,6 +354,11 @@ export default function GroupsScreen({
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingPublicGroupPosts, setIsLoadingPublicGroupPosts] =
+    useState(true);
+  const [publicGroupPostsError, setPublicGroupPostsError] = useState("");
+  const [publicGroupPostsRefreshKey, setPublicGroupPostsRefreshKey] =
+    useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingPost, setIsSavingPost] = useState(false);
   const [error, setError] = useState("");
@@ -286,6 +371,8 @@ export default function GroupsScreen({
   const canModerate = ["OWNER", "MODERATOR"].includes(
     selectedGroup?.viewerRole,
   );
+  const canInteractWithGroupPosts =
+    selectedGroup?.visibility !== "PRIVATE" || selectedGroup?.member;
   const visibleGroups = useMemo(() => {
     const unique = new Map();
     for (const group of [...myGroups, ...joinedGroups, ...groups])
@@ -368,12 +455,43 @@ export default function GroupsScreen({
   }, [appliedSearch, categoryId, groupId, page, refreshKey, user]);
 
   useEffect(() => {
+    if (groupId) return undefined;
+    const controller = new AbortController();
+    async function loadPublicGroupPosts() {
+      setIsLoadingPublicGroupPosts(true);
+      setPublicGroupPostsError("");
+      try {
+        const response = await apiFetch("/groups/posts", {
+          signal: controller.signal,
+        });
+        const result = await readResponse(
+          response,
+          "Unable to load public group posts.",
+        );
+        if (!controller.signal.aborted)
+          setPublicGroupPosts(Array.isArray(result) ? result : []);
+      } catch (requestError) {
+        if (requestError.name !== "AbortError" && !controller.signal.aborted)
+          setPublicGroupPostsError(
+            requestError.message || "Unable to load public group posts.",
+          );
+      } finally {
+        if (!controller.signal.aborted) setIsLoadingPublicGroupPosts(false);
+      }
+    }
+    loadPublicGroupPosts();
+    return () => controller.abort();
+  }, [groupId, publicGroupPostsRefreshKey, refreshKey, user]);
+
+  useEffect(() => {
     if (!groupId) return undefined;
     const controller = new AbortController();
     async function loadGroup() {
       setIsLoading(true);
       setError("");
       setSelectedGroup(null);
+      setModerationTab("PENDING");
+      setMembers([]);
       try {
         const response = await apiFetch(
           `/groups/${encodeURIComponent(groupId)}`,
@@ -384,10 +502,14 @@ export default function GroupsScreen({
           "Unable to load group details.",
         );
         setSelectedGroup(group);
-        if (group.visibility === "PRIVATE" && !group.member) {
+        const moderator = ["OWNER", "MODERATOR"].includes(group.viewerRole);
+        if (group.visibility === "PRIVATE" && !group.member && !moderator) {
           setPosts([]);
           setPendingPosts([]);
+          setRejectedPosts([]);
+          setHiddenPosts([]);
           setJoinRequests([]);
+          setMembers([]);
           return;
         }
         const postResponse = await apiFetch(
@@ -397,20 +519,45 @@ export default function GroupsScreen({
         setPosts(
           await readResponse(postResponse, "Unable to load group posts."),
         );
-        if (["OWNER", "MODERATOR"].includes(group.viewerRole)) {
-          const [pendingResponse, requestResponse] = await Promise.all([
-            apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/pending`, {
-              signal: controller.signal,
-            }),
-            apiFetch(`/groups/${encodeURIComponent(groupId)}/join-requests`, {
-              signal: controller.signal,
-            }),
-          ]);
+        if (moderator) {
+          const [
+            pendingResponse,
+            rejectedResponse,
+            hiddenResponse,
+            requestResponse,
+            membersResponse,
+          ] =
+            await Promise.all([
+              apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/pending`, {
+                signal: controller.signal,
+              }),
+              apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/rejected`, {
+                signal: controller.signal,
+              }),
+              apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/hidden`, {
+                signal: controller.signal,
+              }),
+              apiFetch(`/groups/${encodeURIComponent(groupId)}/join-requests`, {
+                signal: controller.signal,
+              }),
+              apiFetch(`/groups/${encodeURIComponent(groupId)}/members`, {
+                signal: controller.signal,
+              }),
+            ]);
           setPendingPosts(
             await readResponse(
               pendingResponse,
               "Unable to load posts awaiting approval.",
             ),
+          );
+          setRejectedPosts(
+            await readResponse(
+              rejectedResponse,
+              "Unable to load rejected posts.",
+            ),
+          );
+          setHiddenPosts(
+            await readResponse(hiddenResponse, "Unable to load hidden posts."),
           );
           setJoinRequests(
             await readResponse(
@@ -418,9 +565,15 @@ export default function GroupsScreen({
               "Unable to load join requests.",
             ),
           );
+          setMembers(
+            await readResponse(membersResponse, "Unable to load group members."),
+          );
         } else {
           setPendingPosts([]);
+          setRejectedPosts([]);
+          setHiddenPosts([]);
           setJoinRequests([]);
+          setMembers([]);
         }
       } catch (requestError) {
         if (requestError.name !== "AbortError")
@@ -432,6 +585,15 @@ export default function GroupsScreen({
     loadGroup();
     return () => controller.abort();
   }, [groupId, refreshKey, user]);
+
+  useEffect(() => {
+    if (!groupId || isLoading || selectedGroup?.id !== groupId) return;
+    const postId = window.location.hash.match(/^#post-(.+)$/)?.[1];
+    if (!postId) return;
+    document
+      .getElementById(`post-${postId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [groupId, isLoading, posts, selectedGroup?.id]);
 
   function refresh() {
     setRefreshKey((current) => current + 1);
@@ -509,6 +671,7 @@ export default function GroupsScreen({
       onAuth();
       return;
     }
+    setError("");
     try {
       const response = await apiFetch(`/groups/${groupId}/membership`, {
         method: join ? "POST" : "DELETE",
@@ -542,6 +705,44 @@ export default function GroupsScreen({
       refresh();
     } catch (requestError) {
       setError(requestError.message || "Unable to process the join request.");
+    }
+  }
+
+  async function updateMemberRole(memberId, role) {
+    setError("");
+    setMemberActionId(memberId);
+    try {
+      await readResponse(
+        await apiFetch(`/groups/${groupId}/members/${memberId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ role }),
+        }),
+        "Unable to update the member role.",
+      );
+      refresh();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update the member role.");
+    } finally {
+      setMemberActionId("");
+    }
+  }
+
+  async function removeMember(member) {
+    if (!window.confirm(`Remove ${member.fullName} from this group?`)) return;
+    setError("");
+    setMemberActionId(member.userId);
+    try {
+      await readResponse(
+        await apiFetch(`/groups/${groupId}/members/${member.userId}`, {
+          method: "DELETE",
+        }),
+        "Unable to remove the group member.",
+      );
+      refresh();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to remove the group member.");
+    } finally {
+      setMemberActionId("");
     }
   }
 
@@ -591,11 +792,120 @@ export default function GroupsScreen({
     }
   }
 
+  async function hidePost(postId) {
+    try {
+      await readResponse(
+        await apiFetch(`/groups/${groupId}/posts/${postId}/hide`, {
+          method: "PATCH",
+        }),
+        "Unable to hide the post.",
+      );
+      refresh();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to hide the post.");
+    }
+  }
+
+  async function restorePost(postId) {
+    try {
+      await readResponse(
+        await apiFetch(`/groups/${groupId}/posts/${postId}/restore`, {
+          method: "PATCH",
+        }),
+        "Unable to restore the post.",
+      );
+      refresh();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to restore the post.");
+    }
+  }
+
+  function updatePostLists(postId, update) {
+    const applyUpdate = (current) =>
+      current.map((item) => (item.id === postId ? update(item) : item));
+    setPosts(applyUpdate);
+    setPublicGroupPosts(applyUpdate);
+  }
+
+  async function toggleLike(post) {
+    if (!user) {
+      onAuth();
+      return;
+    }
+    try {
+      const response = await apiFetch(`/posts/${post.id}/likes`, {
+        method: post.likedByCurrentUser ? "DELETE" : "PUT",
+      });
+      if (!response.ok)
+        throw new Error(
+          await apiErrorMessage(response, "Unable to update your like."),
+        );
+      const interactions = await response.json();
+      updatePostLists(post.id, (item) => ({
+        ...item,
+        likes: interactions.likes,
+        likedByCurrentUser: interactions.likedByCurrentUser,
+      }));
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update your like.");
+    }
+  }
+
+  async function sharePost(post) {
+    if (!user) {
+      onAuth();
+      return;
+    }
+    setError("");
+    setNotice("");
+    const shareUrl = new URL(
+      post.groupId
+        ? `/groups/${encodeURIComponent(post.groupId)}`
+        : window.location.pathname,
+      window.location.origin,
+    );
+    shareUrl.hash = `post-${post.id}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "Group post",
+          text: post.content,
+          url: shareUrl.href,
+        });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl.href);
+        setNotice("Post link copied to clipboard.");
+      } else {
+        throw new Error("Sharing is not available in this browser.");
+      }
+
+      const response = await apiFetch(`/posts/${post.id}/shares`, {
+        method: "PUT",
+      });
+      if (!response.ok)
+        throw new Error(
+          await apiErrorMessage(response, "Unable to update the share count."),
+        );
+      const interactions = await response.json();
+      updatePostLists(post.id, (item) => ({
+        ...item,
+        shares: interactions.shares,
+      }));
+    } catch (requestError) {
+      if (requestError.name !== "AbortError")
+        setError(requestError.message || "Unable to share this post.");
+    }
+  }
+
+  function updateCommentCount(postId, comments) {
+    updatePostLists(postId, (item) => ({ ...item, comments }));
+  }
+
   const groupPostComposer = selectedGroup?.member && (
     <PostComposer
       post={
         editingPost
-          ? { copy: editingPost.content, image: editingPost.imageUrls?.[0] }
+          ? { content: editingPost.content, images: editingPost.images }
           : null
       }
       isSaving={isSavingPost}
@@ -603,6 +913,13 @@ export default function GroupsScreen({
       onCancel={() => setEditingPost(null)}
     />
   );
+  const moderationTabs = [
+    { key: "PENDING", label: `Pending (${pendingPosts.length})`, posts: pendingPosts },
+    { key: "REJECTED", label: `Rejected (${rejectedPosts.length})`, posts: rejectedPosts },
+    { key: "HIDDEN", label: `Hidden (${hiddenPosts.length})`, posts: hiddenPosts },
+  ];
+  const activeModerationPosts =
+    moderationTabs.find((tab) => tab.key === moderationTab)?.posts || [];
 
   return (
     <main className="min-h-screen px-4 pb-28 pt-7 sm:px-6 lg:ml-62 lg:px-10 lg:pb-10">
@@ -812,6 +1129,83 @@ export default function GroupsScreen({
                 </button>
               </div>
             )}
+            <section className="mt-10">
+              <div>
+                <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                  Recent public group posts
+                </h2>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Approved posts shared by public groups.
+                </p>
+              </div>
+              {isLoadingPublicGroupPosts && (
+                <p
+                  role="status"
+                  className="py-8 text-center text-sm text-slate-500"
+                >
+                  Loading public group posts…
+                </p>
+              )}
+              {publicGroupPostsError && (
+                <div
+                  role="alert"
+                  className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"
+                >
+                  <span>{publicGroupPostsError}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPublicGroupPostsRefreshKey((current) => current + 1)
+                    }
+                    className="font-bold underline"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+              {!isLoadingPublicGroupPosts &&
+                !publicGroupPostsError &&
+                publicGroupPosts.length === 0 && (
+                  <p className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
+                    No public group posts yet.
+                  </p>
+                )}
+              {!isLoadingPublicGroupPosts &&
+                !publicGroupPostsError &&
+                publicGroupPosts.length > 0 && (
+                  <div className="mt-4 space-y-4">
+                    {publicGroupPosts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        isSaved={saved.includes(post.id)}
+                        onLike={() => toggleLike(post)}
+                        onSave={() => onSave?.(post.id)}
+                        onShare={() => sharePost(post)}
+                        onAuth={onAuth}
+                        user={user}
+                        onOpenProfile={onOpenProfile}
+                        onMessage={onMessage}
+                        onCommentCountChange={(comments) =>
+                          updateCommentCount(post.id, comments)
+                        }
+                        readOnly
+                        showReport
+                        showEngagement
+                        headerActions={
+                          <button
+                            type="button"
+                            onClick={() => onOpenGroup(post.groupId)}
+                            className="text-xs font-bold text-blue-600"
+                          >
+                            View group
+                          </button>
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+            </section>
           </>
         )}
 
@@ -850,7 +1244,7 @@ export default function GroupsScreen({
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {!selectedGroup.member && (
+                    {!selectedGroup.member && !canModerate && (
                       <button
                         type="button"
                         disabled={selectedGroup.joinRequestStatus === "PENDING"}
@@ -935,13 +1329,112 @@ export default function GroupsScreen({
                 isSaving={isSaving}
               />
             )}
-            {selectedGroup.visibility === "PRIVATE" && !selectedGroup.member ? (
+            {selectedGroup.visibility === "PRIVATE" &&
+            !selectedGroup.member &&
+            !canModerate ? (
               <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                 Posts are only visible to members. Request to join and wait for
                 an admin to approve your request.
               </p>
             ) : (
               <>
+              {canModerate && (
+                <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="font-bold text-slate-900 dark:text-white">
+                      Manage members
+                    </h2>
+                    <span className="text-sm text-slate-500 dark:text-slate-400">
+                      {members.length} members
+                    </span>
+                  </div>
+                  {members.length ? (
+                    <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {members.map((member) => {
+                        const isOwner = member.role === "OWNER";
+                        const canChangeRole =
+                          selectedGroup.viewerRole === "OWNER" && !isOwner;
+                        const canRemove =
+                          !isOwner &&
+                          (selectedGroup.viewerRole === "OWNER" ||
+                            member.role === "MEMBER");
+                        return (
+                          <li
+                            key={member.userId}
+                            className="flex flex-wrap items-center justify-between gap-3 py-3"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              {member.avatarUrl ? (
+                                <img
+                                  src={member.avatarUrl}
+                                  alt=""
+                                  className="h-10 w-10 rounded-full object-cover"
+                                />
+                              ) : (
+                                <span
+                                  aria-hidden="true"
+                                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                >
+                                  {member.fullName?.charAt(0) || "?"}
+                                </span>
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                  {member.fullName}
+                                </p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  {member.role === "OWNER"
+                                    ? "Owner"
+                                    : member.role === "MODERATOR"
+                                      ? "Moderator"
+                                      : "Member"}
+                                </p>
+                              </div>
+                            </div>
+                            {(canChangeRole || canRemove) && (
+                              <div className="flex flex-wrap gap-2">
+                                {canChangeRole && (
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(memberActionId)}
+                                    onClick={() =>
+                                      updateMemberRole(
+                                        member.userId,
+                                        member.role === "MODERATOR"
+                                          ? "MEMBER"
+                                          : "MODERATOR",
+                                      )
+                                    }
+                                    className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200"
+                                  >
+                                    {member.role === "MODERATOR"
+                                      ? "Demote"
+                                      : "Make moderator"}
+                                  </button>
+                                )}
+                                {canRemove && (
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(memberActionId)}
+                                    onClick={() => removeMember(member)}
+                                    className="min-h-9 rounded-lg border border-rose-200 px-3 text-xs font-bold text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="py-2 text-sm text-slate-500 dark:text-slate-400">
+                      No members found.
+                    </p>
+                  )}
+                </section>
+              )}
                 {canModerate && joinRequests.length > 0 && (
                   <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/20">
                     <h2 className="font-bold text-slate-900 dark:text-white">
@@ -977,11 +1470,61 @@ export default function GroupsScreen({
                     </div>
                   </section>
                 )}
-                {canModerate && pendingPosts.length > 0 && (
-                  <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/20">
+                {canModerate && (
+                  <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
                     <h2 className="font-bold text-slate-900 dark:text-white">
-                      Posts awaiting approval ({pendingPosts.length})
+                      Manage group posts
                     </h2>
+                    <div
+                      role="tablist"
+                      aria-label="Group post moderation"
+                      className="flex flex-wrap gap-2"
+                    >
+                      {moderationTabs.map((tab) => (
+                        <button
+                          key={tab.key}
+                          id={`moderation-tab-${tab.key.toLowerCase()}`}
+                          type="button"
+                          role="tab"
+                          aria-selected={moderationTab === tab.key}
+                          aria-controls="group-moderation-panel"
+                          onClick={() => setModerationTab(tab.key)}
+                          className={`min-h-10 rounded-xl px-3 text-sm font-bold ${moderationTab === tab.key ? "bg-blue-600 text-white" : "border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"}`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div
+                      id="group-moderation-panel"
+                      role="tabpanel"
+                      aria-labelledby={`moderation-tab-${moderationTab.toLowerCase()}`}
+                      className="space-y-3"
+                    >
+                      {activeModerationPosts.length ? (
+                        activeModerationPosts.map((post) => (
+                          <GroupModerationPost
+                            key={post.id}
+                            post={post}
+                            user={user}
+                            onAuth={onAuth}
+                            onOpenProfile={onOpenProfile}
+                            onReview={reviewPost}
+                            onHide={hidePost}
+                            onRestore={restorePost}
+                            hidden={moderationTab === "HIDDEN"}
+                          />
+                        ))
+                      ) : (
+                        <p className="py-4 text-sm text-slate-500">
+                          {moderationTab === "PENDING"
+                            ? "No posts awaiting approval."
+                            : moderationTab === "REJECTED"
+                              ? "No rejected posts."
+                              : "No hidden posts."}
+                        </p>
+                      )}
+                    </div>
                   </section>
                 )}
                 {groupPostComposer}
@@ -989,27 +1532,25 @@ export default function GroupsScreen({
                   {posts.map((post) => (
                     <PostCard
                       key={post.id}
-                      post={{
-                        id: post.id,
-                        authorId: post.authorId,
-                        name: post.authorName || "Otech member",
-                        handle: "",
-                        time: formatDate(post.createdAt),
-                        avatar: post.authorAvatarUrl || "",
-                        images: post.imageUrls || [],
-                        title: "Group post",
-                        copy: post.content,
-                        price: "",
-                        likes: 0,
-                        comments: 0,
-                        tag: "",
-                        shares: 0,
-                        likedByCurrentUser: false,
-                      }}
+                      post={post}
+                      isSaved={saved.includes(post.id)}
+                      onLike={() => toggleLike(post)}
+                      onSave={() => onSave?.(post.id)}
+                      onShare={() => sharePost(post)}
+                      onAuth={onAuth}
                       user={user}
                       onOpenProfile={onOpenProfile}
+                      onMessage={onMessage}
+                      onCommentCountChange={(comments) =>
+                        updateCommentCount(post.id, comments)
+                      }
                       readOnly
-                      showEngagement={false}
+                      showReport={
+                        post.status === "APPROVED" && canInteractWithGroupPosts
+                      }
+                      showEngagement={
+                        post.status === "APPROVED" && canInteractWithGroupPosts
+                      }
                       headerActions={
                         <>
                           {post.status === "PENDING" && (
@@ -1022,7 +1563,7 @@ export default function GroupsScreen({
                               Rejected
                             </span>
                           )}
-                          {(canModerate || post.authorId === user?.id) && (
+                          {post.authorId === user?.id && (
                             <button
                               type="button"
                               onClick={() => setEditingPost(post)}
@@ -1031,7 +1572,7 @@ export default function GroupsScreen({
                               Edit
                             </button>
                           )}
-                          {(canModerate || post.authorId === user?.id) && (
+                          {post.authorId === user?.id && (
                             <button
                               type="button"
                               onClick={() => deletePost(post.id)}
@@ -1040,23 +1581,14 @@ export default function GroupsScreen({
                               Delete
                             </button>
                           )}
-                          {canModerate && post.status === "PENDING" && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => reviewPost(post.id, "APPROVED")}
-                                className="text-xs font-bold text-emerald-700"
-                              >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => reviewPost(post.id, "REJECTED")}
-                                className="text-xs font-bold text-rose-700"
-                              >
-                                Reject
-                              </button>
-                            </>
+                          {canModerate && (
+                            <button
+                              type="button"
+                              onClick={() => hidePost(post.id)}
+                              className="text-xs font-bold text-slate-600 dark:text-slate-300"
+                            >
+                              Hide
+                            </button>
                           )}
                         </>
                       }

@@ -59,17 +59,14 @@ export default function PostCard({
   onCommentCountChange,
   user,
   readOnly = false,
+  showReport = !readOnly,
   showEngagement = !readOnly,
   headerActions,
 }) {
   const [showComments, setShowComments] = useState(false);
   const isLiked = Boolean(post.likedByCurrentUser);
   const isOwner = Boolean(user?.id && user.id === post.authorId);
-  const images = Array.isArray(post.images)
-    ? post.images.filter(Boolean)
-    : post.image
-      ? [post.image]
-      : [];
+  const images = Array.isArray(post.images) ? post.images.filter(Boolean) : [];
   return (
     <article
       id={`post-${post.id}`}
@@ -99,7 +96,7 @@ export default function PostCard({
           </button>
           <p className="text-xs text-[#8c98aa]">{post.time}</p>
         </div>
-        {!readOnly && !isOwner && (
+        {showReport && !isOwner && (
           <ReportAction
             targetType="POST"
             targetId={post.id}
@@ -150,7 +147,7 @@ export default function PostCard({
       <div className="p-5">
         <div className="mb-3 flex items-start justify-between gap-3">
           <p className="whitespace-pre-wrap text-base leading-7 text-[#34445d] dark:text-slate-200">
-            {post.copy}
+            {post.content}
           </p>
           <strong className="whitespace-nowrap text-lg text-[#087cf5]">
             {post.price}

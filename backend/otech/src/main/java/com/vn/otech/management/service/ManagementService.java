@@ -78,8 +78,8 @@ public class ManagementService {
                 userRepository.countByRole_NameAndStatus(RoleName.USER, AccountStatus.LOCKED),
                 productRepository.count(),
                 productRepository.countByStatus(ProductStatus.HIDDEN),
-                postRepository.count(),
-                postRepository.countByHiddenTrue(),
+                postRepository.countByGroupIsNull(),
+                postRepository.countByGroupIsNullAndHiddenTrue(),
                 groupRepository.count(),
                 groupRepository.countByHiddenTrue(),
                 reportRepository.countByStatus(ReportStatus.PENDING),
@@ -135,6 +135,7 @@ public class ManagementService {
         String normalizedSearch = normalizeSearch(search);
         Specification<Post> specification = (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(criteriaBuilder.isNull(root.get("group")));
             if (normalizedSearch != null) {
                 String pattern = "%" + normalizedSearch + "%";
                 predicates.add(criteriaBuilder.or(
@@ -222,7 +223,9 @@ public class ManagementService {
 
     @Transactional
     public ManagedPostResponse updatePostVisibility(UUID postId, boolean hidden) {
-        Post post = postRepository.findById(postId).orElseThrow(() -> notFound("Post"));
+        Post post = postRepository.findById(postId)
+                .filter(candidate -> candidate.getGroup() == null)
+                .orElseThrow(() -> notFound("Post"));
         post.setHidden(hidden);
         return toPostResponse(postRepository.save(post));
     }
@@ -342,7 +345,9 @@ public class ManagementService {
                 productRepository.save(product);
             }
             case POST -> {
-                Post post = postRepository.findById(targetId).orElseThrow(() -> notFound("Reported post"));
+                Post post = postRepository.findById(targetId)
+                        .filter(candidate -> candidate.getGroup() == null)
+                        .orElseThrow(() -> notFound("Reported post"));
                 post.setHidden(true);
                 postRepository.save(post);
             }

@@ -3,13 +3,15 @@ package com.vn.otech.group.controller;
 import com.vn.otech.entity.GroupPostStatus;
 import com.vn.otech.group.dto.GroupJoinDecisionRequest;
 import com.vn.otech.group.dto.GroupJoinRequestResponse;
+import com.vn.otech.group.dto.GroupMemberResponse;
 import com.vn.otech.group.dto.GroupMemberRoleRequest;
 import com.vn.otech.group.dto.GroupPageResponse;
-import com.vn.otech.group.dto.GroupPostRequest;
-import com.vn.otech.group.dto.GroupPostResponse;
 import com.vn.otech.group.dto.GroupRequest;
 import com.vn.otech.group.dto.GroupResponse;
 import com.vn.otech.group.service.GroupService;
+import com.vn.otech.post.dto.PostRequest;
+import com.vn.otech.post.dto.PostResponse;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -129,6 +131,13 @@ public class GroupController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/{groupId}/members")
+    public List<GroupMemberResponse> members(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID groupId) {
+        return groupService.listMembers(principal.getUsername(), groupId);
+    }
+
     @PatchMapping("/{groupId}/members/{memberId}")
     public ResponseEntity<Void> updateMemberRole(
             @AuthenticationPrincipal UserDetails principal,
@@ -139,33 +148,59 @@ public class GroupController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/{groupId}/members/{memberId}")
+    public ResponseEntity<Void> removeMember(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID groupId,
+            @PathVariable UUID memberId) {
+        groupService.removeMember(principal.getUsername(), groupId, memberId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/posts")
+    public List<PostResponse> publicGroupPosts(@AuthenticationPrincipal UserDetails principal) {
+        return groupService.listPublicGroupPosts(principal == null ? null : principal.getUsername());
+    }
+
     @GetMapping("/{groupId}/posts")
-    public List<GroupPostResponse> posts(
+    public List<PostResponse> groupPosts(
             @AuthenticationPrincipal UserDetails principal, @PathVariable UUID groupId) {
-        return groupService.listPosts(principal == null ? null : principal.getUsername(), groupId);
+        return groupService.listGroupPosts(principal == null ? null : principal.getUsername(), groupId);
     }
 
     @GetMapping("/{groupId}/posts/pending")
-    public List<GroupPostResponse> pendingPosts(
+    public List<PostResponse> pendingPosts(
             @AuthenticationPrincipal UserDetails principal, @PathVariable UUID groupId) {
         return groupService.listPendingPosts(principal.getUsername(), groupId);
     }
 
+    @GetMapping("/{groupId}/posts/rejected")
+    public List<PostResponse> rejectedPosts(
+            @AuthenticationPrincipal UserDetails principal, @PathVariable UUID groupId) {
+        return groupService.listRejectedPosts(principal.getUsername(), groupId);
+    }
+
+    @GetMapping("/{groupId}/posts/hidden")
+    public List<PostResponse> hiddenPosts(
+            @AuthenticationPrincipal UserDetails principal, @PathVariable UUID groupId) {
+        return groupService.listHiddenPosts(principal.getUsername(), groupId);
+    }
+
     @PostMapping("/{groupId}/posts")
-    public ResponseEntity<GroupPostResponse> createPost(
+    public ResponseEntity<PostResponse> createPost(
             @AuthenticationPrincipal UserDetails principal,
             @PathVariable UUID groupId,
-            @Valid @RequestBody GroupPostRequest request) {
-        GroupPostResponse post = groupService.createPost(principal.getUsername(), groupId, request);
+            @Valid @RequestBody PostRequest request) {
+        PostResponse post = groupService.createPost(principal.getUsername(), groupId, request);
         return ResponseEntity.created(URI.create("/api/groups/" + groupId + "/posts/" + post.id())).body(post);
     }
 
     @PutMapping("/{groupId}/posts/{postId}")
-    public GroupPostResponse updatePost(
+    public PostResponse updatePost(
             @AuthenticationPrincipal UserDetails principal,
             @PathVariable UUID groupId,
             @PathVariable UUID postId,
-            @Valid @RequestBody GroupPostRequest request) {
+            @Valid @RequestBody PostRequest request) {
         return groupService.updatePost(principal.getUsername(), groupId, postId, request);
     }
 
@@ -178,8 +213,25 @@ public class GroupController {
         return ResponseEntity.noContent().build();
     }
 
+    @PatchMapping("/{groupId}/posts/{postId}/hide")
+    public ResponseEntity<Void> hidePost(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID groupId,
+            @PathVariable UUID postId) {
+        groupService.hidePost(principal.getUsername(), groupId, postId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{groupId}/posts/{postId}/restore")
+    public PostResponse restorePost(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID groupId,
+            @PathVariable UUID postId) {
+        return groupService.restorePost(principal.getUsername(), groupId, postId);
+    }
+
     @PutMapping("/{groupId}/posts/{postId}/moderation")
-    public GroupPostResponse reviewPost(
+    public PostResponse reviewPost(
             @AuthenticationPrincipal UserDetails principal,
             @PathVariable UUID groupId,
             @PathVariable UUID postId,

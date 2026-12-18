@@ -1,12 +1,17 @@
 package com.vn.otech.group.repository;
 
 import com.vn.otech.entity.Group;
+import com.vn.otech.entity.GroupVisibility;
+
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface GroupRepository extends JpaRepository<Group, UUID> {
+        List<Group> findByVisibilityAndHiddenFalse(GroupVisibility visibility);
+        
     @Query(
             value = """
                     select p.id as id,
@@ -20,8 +25,8 @@ public interface GroupRepository extends JpaRepository<Group, UUID> {
                            p.require_post_approval as "requirePostApproval",
                            coalesce(owner.full_name, 'Otech member') as "ownerName",
                            (select count(*) from group_members member where member.group_id = p.id) as "memberCount",
-                           (select count(*) from group_posts post
-                            where post.group_id = p.id and post.status = 'APPROVED') as "postCount",
+                           (select count(*) from posts post
+                            where post.group_id = p.id and post.status = 'APPROVED' and post.is_hidden = false) as "postCount",
                            p.created_at as "createdAt"
                     from groups p
                     left join users owner on owner.id = p.owner_id
@@ -58,8 +63,8 @@ public interface GroupRepository extends JpaRepository<Group, UUID> {
                            p.require_post_approval as "requirePostApproval",
                            coalesce(owner.full_name, 'Otech member') as "ownerName",
                            (select count(*) from group_members member where member.group_id = p.id) as "memberCount",
-                           (select count(*) from group_posts post
-                            where post.group_id = p.id and post.status = 'APPROVED') as "postCount",
+                           (select count(*) from posts post
+                            where post.group_id = p.id and post.status = 'APPROVED' and post.is_hidden = false) as "postCount",
                            p.created_at as "createdAt"
                     from groups p
                     left join users owner on owner.id = p.owner_id
@@ -85,8 +90,8 @@ public interface GroupRepository extends JpaRepository<Group, UUID> {
                            p.require_post_approval as "requirePostApproval",
                            coalesce(owner.full_name, 'Otech member') as "ownerName",
                            (select count(*) from group_members member where member.group_id = p.id) as "memberCount",
-                           (select count(*) from group_posts post
-                            where post.group_id = p.id and post.status = 'APPROVED') as "postCount",
+                           (select count(*) from posts post
+                            where post.group_id = p.id and post.status = 'APPROVED' and post.is_hidden = false) as "postCount",
                            p.created_at as "createdAt"
                     from group_members membership
                     join groups p on p.id = membership.group_id

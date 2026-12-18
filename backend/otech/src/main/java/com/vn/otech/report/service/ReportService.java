@@ -3,6 +3,8 @@ package com.vn.otech.report.service;
 import com.vn.otech.auth.repository.UserRepository;
 import com.vn.otech.entity.AccountStatus;
 import com.vn.otech.entity.Group;
+import com.vn.otech.entity.GroupPostStatus;
+import com.vn.otech.entity.GroupVisibility;
 import com.vn.otech.entity.Post;
 import com.vn.otech.entity.Product;
 import com.vn.otech.entity.ProductStatus;
@@ -12,6 +14,7 @@ import com.vn.otech.entity.ReportTargetType;
 import com.vn.otech.entity.RoleName;
 import com.vn.otech.entity.User;
 import com.vn.otech.group.repository.GroupRepository;
+import com.vn.otech.group.repository.GroupMemberRepository;
 import com.vn.otech.market.repository.ProductRepository;
 import com.vn.otech.post.repository.PostRepository;
 import com.vn.otech.report.dto.ReportRequest;
@@ -33,18 +36,21 @@ public class ReportService {
     private final ProductRepository productRepository;
     private final PostRepository postRepository;
     private final GroupRepository groupRepository;
+    private final GroupMemberRepository groupMemberRepository;
 
     public ReportService(
             ReportRepository reportRepository,
             UserRepository userRepository,
             ProductRepository productRepository,
             PostRepository postRepository,
-            GroupRepository groupRepository) {
+            GroupRepository groupRepository,
+            GroupMemberRepository groupMemberRepository) {
         this.reportRepository = reportRepository;
         this.userRepository = userRepository;
         this.productRepository = productRepository;
         this.postRepository = postRepository;
         this.groupRepository = groupRepository;
+        this.groupMemberRepository = groupMemberRepository;
     }
 
     @Transactional
@@ -102,6 +108,19 @@ public class ReportService {
                         .orElseThrow(() -> notFound("Post"));
                 if (target.isHidden()) {
                     throw notFound("Post");
+                }
+                Group group = target.getGroup();
+                if (group != null) {
+                    if (group.isHidden() || target.getStatus() != GroupPostStatus.APPROVED) {
+                        throw notFound("Post");
+                    }
+                    boolean owner = group.getOwner() != null
+                            && group.getOwner().getId().equals(reporter.getId());
+                    boolean member = groupMemberRepository
+                            .existsById_GroupIdAndId_UserId(group.getId(), reporter.getId());
+                    if (group.getVisibility() == GroupVisibility.PRIVATE && !owner && !member) {
+                        throw notFound("Post");
+                    }
                 }
                 if (target.getAuthor() != null) {
                     rejectOwnTarget(target.getAuthor().getId(), reporter, "You cannot report your own post");
