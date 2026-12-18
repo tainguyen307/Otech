@@ -515,6 +515,40 @@ class GroupServiceTest {
     }
 
     @Test
+    void hidingGroupPreservesItsPostsAndJoinRequests() {
+        UUID groupId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID(), "owner@example.com", "Owner");
+        Group group = new Group();
+        group.setId(groupId);
+        group.setOwner(owner);
+        when(userRepository.findByEmailIgnoreCase(owner.getEmail())).thenReturn(Optional.of(owner));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+
+        service().hideGroup(owner.getEmail(), groupId);
+
+        assertTrue(group.isHidden());
+        verify(groupRepository).save(group);
+        verify(groupRepository, never()).delete(group);
+        verifyNoInteractions(joinRequestRepository, postRepository);
+    }
+
+    @Test
+    void nonOwnerNonAdminCannotHideGroup() {
+        UUID groupId = UUID.randomUUID();
+        User member = user(UUID.randomUUID(), "member@example.com", "Member");
+        Group group = new Group();
+        group.setId(groupId);
+        when(userRepository.findByEmailIgnoreCase(member.getEmail())).thenReturn(Optional.of(member));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service().hideGroup(member.getEmail(), groupId));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verify(groupRepository, never()).save(any(Group.class));
+    }
+
+    @Test
     void globalManagerCannotEditAnotherMembersPost() {
         UUID groupId = UUID.randomUUID();
         UUID postId = UUID.randomUUID();
@@ -565,6 +599,56 @@ class GroupServiceTest {
 
         assertTrue(post.isHidden());
         verify(postRepository).save(post);
+    }
+
+    @Test
+    void postAuthorCanHideTheirOwnGroupPost() {
+        UUID groupId = UUID.randomUUID();
+        UUID postId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID(), "owner@example.com", "Owner");
+        User author = user(UUID.randomUUID(), "author@example.com", "Author");
+        Group group = new Group();
+        group.setId(groupId);
+        group.setOwner(owner);
+        Post post = new Post();
+        post.setId(postId);
+        post.setGroup(group);
+        post.setAuthor(author);
+        when(userRepository.findByEmailIgnoreCase(author.getEmail())).thenReturn(Optional.of(author));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+        when(postRepository.findByIdAndGroup_IdAndHiddenFalse(postId, groupId)).thenReturn(Optional.of(post));
+
+        service().hidePost(author.getEmail(), groupId, postId);
+
+        assertTrue(post.isHidden());
+        verify(postRepository).save(post);
+    }
+
+    @Test
+    void nonAuthorNonModeratorCannotHideGroupPost() {
+        UUID groupId = UUID.randomUUID();
+        UUID postId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID(), "owner@example.com", "Owner");
+        User member = user(UUID.randomUUID(), "member@example.com", "Member");
+        User author = user(UUID.randomUUID(), "author@example.com", "Author");
+        Group group = new Group();
+        group.setId(groupId);
+        group.setOwner(owner);
+        Post post = new Post();
+        post.setId(postId);
+        post.setGroup(group);
+        post.setAuthor(author);
+        when(userRepository.findByEmailIgnoreCase(member.getEmail())).thenReturn(Optional.of(member));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+        when(postRepository.findByIdAndGroup_IdAndHiddenFalse(postId, groupId)).thenReturn(Optional.of(post));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, member.getId())).thenReturn(Optional.empty());
+
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service().hidePost(member.getEmail(), groupId, postId));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        assertFalse(post.isHidden());
+        verify(postRepository, never()).save(any(Post.class));
     }
 
     @Test

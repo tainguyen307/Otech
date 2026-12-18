@@ -26,18 +26,20 @@ public interface PostRepository extends JpaRepository<Post, UUID>, JpaSpecificat
     Page<Post> findByGroupIsNullAndHiddenFalseAndContentContainingIgnoreCaseAndAuthor_StatusOrderByCreatedAtDesc(
             String content, AccountStatus status, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"author", "group"})
     List<Post> findByGroup_IdInAndHiddenFalseOrderByCreatedAtDesc(List<UUID> groupIds);
 
+    @EntityGraph(attributePaths = {"author", "group"})
     List<Post> findByGroup_IdInAndStatusAndHiddenFalseOrderByCreatedAtDesc(
             List<UUID> groupIds, GroupPostStatus status);
 
-    @EntityGraph(attributePaths = "author")
+    @EntityGraph(attributePaths = {"author", "group"})
     List<Post> findByGroup_IdAndHiddenFalseOrderByCreatedAtDesc(UUID groupId);
 
-    @EntityGraph(attributePaths = "author")
+    @EntityGraph(attributePaths = {"author", "group"})
     List<Post> findByGroup_IdAndHiddenTrueOrderByCreatedAtDesc(UUID groupId);
 
-    @EntityGraph(attributePaths = "author")
+    @EntityGraph(attributePaths = {"author", "group"})
     List<Post> findByGroup_IdAndStatusAndHiddenFalseOrderByCreatedAtDesc(UUID groupId, GroupPostStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -47,8 +49,6 @@ public interface PostRepository extends JpaRepository<Post, UUID>, JpaSpecificat
     Optional<Post> findByIdAndGroup_IdAndHiddenTrue(UUID postId, UUID groupId);
 
     long countByGroup_IdAndStatusAndHiddenFalse(UUID groupId, GroupPostStatus status);
-
-    void deleteByGroup_Id(UUID groupId);
 
     @Override
     @EntityGraph(attributePaths = "author")

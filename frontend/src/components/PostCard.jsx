@@ -55,6 +55,7 @@ export default function PostCard({
   onDelete,
   onAuth,
   onOpenProfile,
+  onOpenGroup,
   onMessage,
   onCommentCountChange,
   user,
@@ -62,11 +63,13 @@ export default function PostCard({
   showReport = !readOnly,
   showEngagement = !readOnly,
   headerActions,
+  currentGroupId,
 }) {
   const [showComments, setShowComments] = useState(false);
   const isLiked = Boolean(post.likedByCurrentUser);
   const isOwner = Boolean(user?.id && user.id === post.authorId);
   const images = Array.isArray(post.images) ? post.images.filter(Boolean) : [];
+  const showTag = !post.groupId || post.groupId !== currentGroupId;
   return (
     <article
       id={`post-${post.id}`}
@@ -153,10 +156,20 @@ export default function PostCard({
             {post.price}
           </strong>
         </div>
-        {post.tag && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f7ee] px-2.5 py-1 text-[11px] font-bold text-[#22804a]">
-            <Package size={13} /> {post.tag}
-          </span>
+        {showTag && post.tag && (
+          post.groupId && onOpenGroup ? (
+            <button
+              type="button"
+              onClick={() => onOpenGroup(post.groupId)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f7ee] px-2.5 py-1 text-[11px] font-bold text-[#22804a] hover:bg-[#d9f1e2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22804a]"
+            >
+              <Package size={13} /> {post.tag}
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f7ee] px-2.5 py-1 text-[11px] font-bold text-[#22804a]">
+              <Package size={13} /> {post.tag}
+            </span>
+          )
         )}
         {showEngagement && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#edf0f4] pt-4">

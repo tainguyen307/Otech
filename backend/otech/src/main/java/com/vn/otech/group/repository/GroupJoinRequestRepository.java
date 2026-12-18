@@ -16,6 +16,4 @@ public interface GroupJoinRequestRepository extends JpaRepository<GroupJoinReque
 
     @EntityGraph(attributePaths = {"user"})
     List<GroupJoinRequest> findByGroup_IdAndStatusOrderById(UUID groupId, String status);
-
-    void deleteByGroup_Id(UUID groupId);
 }

@@ -97,7 +97,7 @@ public class GroupController {
     public ResponseEntity<Void> delete(
             @AuthenticationPrincipal UserDetails principal,
             @PathVariable UUID groupId) {
-        groupService.deleteGroup(principal.getUsername(), groupId);
+        groupService.hideGroup(principal.getUsername(), groupId);
         return ResponseEntity.noContent().build();
     }
 
@@ -209,7 +209,7 @@ public class GroupController {
             @AuthenticationPrincipal UserDetails principal,
             @PathVariable UUID groupId,
             @PathVariable UUID postId) {
-        groupService.deletePost(principal.getUsername(), groupId, postId);
+        groupService.hidePost(principal.getUsername(), groupId, postId);
         return ResponseEntity.noContent().build();
     }
 
