@@ -339,6 +339,7 @@ export default function GroupsScreen({
   const [categories, setCategories] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [posts, setPosts] = useState([]);
+  const [publicGroupPosts, setPublicGroupPosts] = useState([]);
   const [pendingPosts, setPendingPosts] = useState([]);
   const [rejectedPosts, setRejectedPosts] = useState([]);
   const [hiddenPosts, setHiddenPosts] = useState([]);
@@ -351,6 +352,11 @@ export default function GroupsScreen({
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingPublicGroupPosts, setIsLoadingPublicGroupPosts] =
+    useState(true);
+  const [publicGroupPostsError, setPublicGroupPostsError] = useState("");
+  const [publicGroupPostsRefreshKey, setPublicGroupPostsRefreshKey] =
+    useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingPost, setIsSavingPost] = useState(false);
   const [error, setError] = useState("");
@@ -445,6 +451,35 @@ export default function GroupsScreen({
     loadGroups();
     return () => controller.abort();
   }, [appliedSearch, categoryId, groupId, page, refreshKey, user]);
+
+  useEffect(() => {
+    if (groupId) return undefined;
+    const controller = new AbortController();
+    async function loadPublicGroupPosts() {
+      setIsLoadingPublicGroupPosts(true);
+      setPublicGroupPostsError("");
+      try {
+        const response = await apiFetch("/groups/posts", {
+          signal: controller.signal,
+        });
+        const result = await readResponse(
+          response,
+          "Unable to load public group posts.",
+        );
+        if (!controller.signal.aborted)
+          setPublicGroupPosts(Array.isArray(result) ? result : []);
+      } catch (requestError) {
+        if (requestError.name !== "AbortError" && !controller.signal.aborted)
+          setPublicGroupPostsError(
+            requestError.message || "Unable to load public group posts.",
+          );
+      } finally {
+        if (!controller.signal.aborted) setIsLoadingPublicGroupPosts(false);
+      }
+    }
+    loadPublicGroupPosts();
+    return () => controller.abort();
+  }, [groupId, publicGroupPostsRefreshKey, refreshKey, user]);
 
   useEffect(() => {
     if (!groupId) return undefined;
@@ -730,6 +765,13 @@ export default function GroupsScreen({
     }
   }
 
+  function updatePostLists(postId, update) {
+    const applyUpdate = (current) =>
+      current.map((item) => (item.id === postId ? update(item) : item));
+    setPosts(applyUpdate);
+    setPublicGroupPosts(applyUpdate);
+  }
+
   async function toggleLike(post) {
     if (!user) {
       onAuth();
@@ -744,17 +786,11 @@ export default function GroupsScreen({
           await apiErrorMessage(response, "Unable to update your like."),
         );
       const interactions = await response.json();
-      setPosts((current) =>
-        current.map((item) =>
-          item.id === post.id
-            ? {
-                ...item,
-                likes: interactions.likes,
-                likedByCurrentUser: interactions.likedByCurrentUser,
-              }
-            : item,
-        ),
-      );
+      updatePostLists(post.id, (item) => ({
+        ...item,
+        likes: interactions.likes,
+        likedByCurrentUser: interactions.likedByCurrentUser,
+      }));
     } catch (requestError) {
       setError(requestError.message || "Unable to update your like.");
     }
@@ -767,7 +803,12 @@ export default function GroupsScreen({
     }
     setError("");
     setNotice("");
-    const shareUrl = new URL(window.location.href);
+    const shareUrl = new URL(
+      post.groupId
+        ? `/groups/${encodeURIComponent(post.groupId)}`
+        : window.location.pathname,
+      window.location.origin,
+    );
     shareUrl.hash = `post-${post.id}`;
     try {
       if (navigator.share) {
@@ -791,13 +832,10 @@ export default function GroupsScreen({
           await apiErrorMessage(response, "Unable to update the share count."),
         );
       const interactions = await response.json();
-      setPosts((current) =>
-        current.map((item) =>
-          item.id === post.id
-            ? { ...item, shares: interactions.shares }
-            : item,
-        ),
-      );
+      updatePostLists(post.id, (item) => ({
+        ...item,
+        shares: interactions.shares,
+      }));
     } catch (requestError) {
       if (requestError.name !== "AbortError")
         setError(requestError.message || "Unable to share this post.");
@@ -805,11 +843,7 @@ export default function GroupsScreen({
   }
 
   function updateCommentCount(postId, comments) {
-    setPosts((current) =>
-      current.map((item) =>
-        item.id === postId ? { ...item, comments } : item,
-      ),
-    );
+    updatePostLists(postId, (item) => ({ ...item, comments }));
   }
 
   const groupPostComposer = selectedGroup?.member && (
@@ -1040,6 +1074,83 @@ export default function GroupsScreen({
                 </button>
               </div>
             )}
+            <section className="mt-10">
+              <div>
+                <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                  Recent public group posts
+                </h2>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Approved posts shared by public groups.
+                </p>
+              </div>
+              {isLoadingPublicGroupPosts && (
+                <p
+                  role="status"
+                  className="py-8 text-center text-sm text-slate-500"
+                >
+                  Loading public group posts…
+                </p>
+              )}
+              {publicGroupPostsError && (
+                <div
+                  role="alert"
+                  className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"
+                >
+                  <span>{publicGroupPostsError}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPublicGroupPostsRefreshKey((current) => current + 1)
+                    }
+                    className="font-bold underline"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+              {!isLoadingPublicGroupPosts &&
+                !publicGroupPostsError &&
+                publicGroupPosts.length === 0 && (
+                  <p className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
+                    No public group posts yet.
+                  </p>
+                )}
+              {!isLoadingPublicGroupPosts &&
+                !publicGroupPostsError &&
+                publicGroupPosts.length > 0 && (
+                  <div className="mt-4 space-y-4">
+                    {publicGroupPosts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        isSaved={saved.includes(post.id)}
+                        onLike={() => toggleLike(post)}
+                        onSave={() => onSave?.(post.id)}
+                        onShare={() => sharePost(post)}
+                        onAuth={onAuth}
+                        user={user}
+                        onOpenProfile={onOpenProfile}
+                        onMessage={onMessage}
+                        onCommentCountChange={(comments) =>
+                          updateCommentCount(post.id, comments)
+                        }
+                        readOnly
+                        showReport
+                        showEngagement
+                        headerActions={
+                          <button
+                            type="button"
+                            onClick={() => onOpenGroup(post.groupId)}
+                            className="text-xs font-bold text-blue-600"
+                          >
+                            View group
+                          </button>
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+            </section>
           </>
         )}
 
