@@ -144,7 +144,7 @@ function App() {
   const handleStartConversation = (conversationId) => {
     navigateTo(`/messages/${encodeURIComponent(conversationId)}`);
   };
-  const handleOpenNotification = (notification) => {
+  const handleOpenNotification = async (notification) => {
     if (notification.referenceId && notification.type === "MESSAGE") {
       navigateTo(`/messages/${encodeURIComponent(notification.referenceId)}`);
     } else if (
@@ -163,17 +163,24 @@ function App() {
       (notification.type === "LIKE_POST" ||
         notification.type === "COMMENT_POST")
     ) {
-      const postHash = `#post-${encodeURIComponent(notification.referenceId)}`;
-      if (window.location.pathname === "/") {
-        if (window.location.hash === postHash) {
-          document
-            .getElementById(`post-${notification.referenceId}`)
-            ?.scrollIntoView({ behavior: "smooth", block: "start" });
-        } else {
-          window.location.hash = postHash;
-        }
-      } else {
-        navigateTo(`/${postHash}`);
+      setActionError("");
+      try {
+        const response = await apiFetch(
+          `/posts/${encodeURIComponent(notification.referenceId)}`,
+        );
+        if (!response.ok)
+          throw new Error(
+            await apiErrorMessage(response, "Could not open this post."),
+          );
+        const post = await response.json();
+        const destination = post.groupId
+          ? `/groups/${encodeURIComponent(post.groupId)}`
+          : "/";
+        navigateTo(
+          `${destination}#post-${encodeURIComponent(notification.referenceId)}`,
+        );
+      } catch (requestError) {
+        setActionError(requestError.message || "Could not open this post.");
       }
     } else {
       navigateTo("/");
@@ -297,6 +304,15 @@ function App() {
           user={user}
           onAuth={requireAuth}
           onOpenProfile={handleOpenProfile}
+          onMessage={handleStartDirectConversation}
+          saved={saved}
+          onSave={(id) =>
+            setSaved((current) =>
+              current.includes(id)
+                ? current.filter((item) => item !== id)
+                : [...current, id],
+            )
+          }
         />
       )}
       {activeNav === "Messages" && user && (

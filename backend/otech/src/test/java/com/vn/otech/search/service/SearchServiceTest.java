@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.vn.otech.auth.repository.UserRepository;
 import com.vn.otech.entity.AccountStatus;
+import com.vn.otech.entity.GroupPostStatus;
 import com.vn.otech.entity.User;
 import com.vn.otech.post.dto.PostResponse;
 import com.vn.otech.post.service.PostService;
@@ -36,8 +37,8 @@ class SearchServiceTest {
         user.setAvatarUrl("https://example.com/ada.png");
         user.setBio("Community member");
         PostResponse post = new PostResponse(
-                UUID.randomUUID(), user.getId(), user.getFullName(), "", "", "", "", "", "A post",
-                "", 0, 0, "", 0, false);
+                UUID.randomUUID(), UUID.randomUUID(), user.getId(), user.getFullName(), "", "", "", List.of(), "A post",
+                "", GroupPostStatus.APPROVED, 0, 0, 0, false);
         when(userRepository.findByStatusAndFullNameContainingIgnoreCase(
                         eq(AccountStatus.ACTIVE), eq("Ada"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(user)));
