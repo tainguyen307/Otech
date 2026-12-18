@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { apiErrorMessage, apiFetch } from "../lib/api";
+import { useAuth } from "../auth/useAuth.js";
 
 const PAGE_SIZE = 15;
 
@@ -39,6 +40,7 @@ const managementTabs = [
 ];
 
 const adminTabs = [
+  { id: "admins", label: "Administrators", icon: Shield },
   { id: "managers", label: "Managers", icon: Shield },
   { id: "packages", label: "Service packages", icon: Zap },
 ];
@@ -131,6 +133,7 @@ function MetricCard({ label, value, detail, icon: Icon, onClick }) {
 }
 
 function ManagementDashboard({ user }) {
+  const { updateUser } = useAuth();
   const isAdmin = user?.role === "ADMIN";
   const tabs = useMemo(
     () => (isAdmin ? [...managementTabs, ...adminTabs] : managementTabs),
@@ -250,6 +253,11 @@ function ManagementDashboard({ user }) {
         params.set("role", filter);
       if (["ACTIVE", "LOCKED", "DELETED"].includes(filter))
         params.set("status", filter);
+    } else if (activeTab === "admins") {
+      params.set("role", "ADMIN");
+      if (["ACTIVE", "LOCKED", "DELETED"].includes(filter))
+        params.set("status", filter);
+      path = `/admin/users?${params.toString()}`;
     } else if (activeTab === "managers") {
       params.set("role", "MANAGER");
       path = `/manager/users?${params.toString()}`;
@@ -456,9 +464,36 @@ function ManagementDashboard({ user }) {
     setPage(0);
   };
 
+  const revokeAdminRole = async (item, isSelf) => {
+    const confirmation = isSelf
+      ? "Remove your own admin role? You will lose access to admin tools."
+      : `Remove admin access from ${item.fullName}?`;
+    if (!window.confirm(confirmation)) return;
+
+    const succeeded = await runAction(
+      `/admin/users/${item.id}/role`,
+      "PATCH",
+      { role: "USER" },
+      isSelf ? "Your admin role has been removed." : "Admin role removed.",
+    );
+    if (succeeded && isSelf) updateUser({ role: "USER" });
+  };
+
   const renderUserActions = (item) => {
-    if (item.role === "ADMIN")
-      return <span className="text-xs text-slate-400">Admin account</span>;
+    if (item.role === "ADMIN") {
+      if (!isAdmin || (activeTab !== "admins" && item.id !== user?.id))
+        return <span className="text-xs text-slate-400">Admin account</span>;
+      const isSelf = item.id === user?.id;
+      return (
+        <ActionButton
+          danger
+          disabled={actionLoading || item.status === "DELETED"}
+          onClick={() => revokeAdminRole(item, isSelf)}
+        >
+          Revoke {isSelf ? "my admin role" : "admin role"}
+        </ActionButton>
+      );
+    }
     if (activeTab === "users" && isAdmin && item.role === "USER")
       return (
         <div className="flex flex-wrap gap-2">
@@ -481,6 +516,19 @@ function ManagementDashboard({ user }) {
             }
           >
             Assign Manager
+          </ActionButton>
+          <ActionButton
+            disabled={actionLoading || item.status === "DELETED"}
+            onClick={() =>
+              runAction(
+                `/admin/users/${item.id}/role`,
+                "PATCH",
+                { role: "ADMIN" },
+                "Admin role assigned.",
+              )
+            }
+          >
+            Assign Admin
           </ActionButton>
           <ActionButton
             disabled={actionLoading || item.status === "DELETED"}
@@ -515,6 +563,19 @@ function ManagementDashboard({ user }) {
             }
           >
             Change role to {nextRole}
+          </ActionButton>
+          <ActionButton
+            disabled={actionLoading || item.status === "DELETED"}
+            onClick={() =>
+              runAction(
+                `/admin/users/${item.id}/role`,
+                "PATCH",
+                { role: "ADMIN" },
+                "Admin role assigned.",
+              )
+            }
+          >
+            Promote to Admin
           </ActionButton>
           <ActionButton
             disabled={actionLoading || item.status === "DELETED"}
@@ -739,7 +800,7 @@ function ManagementDashboard({ user }) {
           </td>
         </tr>
       ));
-    if (activeTab === "users" || activeTab === "managers")
+    if (activeTab === "users" || activeTab === "managers" || activeTab === "admins")
       return rows.map((item) => (
         <tr key={item.id}>
           <td className="font-semibold">{item.fullName}</td>
@@ -1049,7 +1110,7 @@ function ManagementDashboard({ user }) {
             </ActionButton>
           </article>
         );
-      if (activeTab === "users" || activeTab === "managers")
+      if (activeTab === "users" || activeTab === "managers" || activeTab === "admins")
         return (
           <article
             key={item.id}
@@ -1279,6 +1340,7 @@ function ManagementDashboard({ user }) {
     ],
     users: ["Name", "Email", "Role", "Status", "Created", "Actions"],
     managers: ["Name", "Email", "Role", "Status", "Created", "Actions"],
+    admins: ["Name", "Email", "Role", "Status", "Created", "Actions"],
     products: ["Product", "Seller", "Price", "Status", "Listed", "Actions"],
     posts: ["Content", "Author", "Visibility", "Posted", "Actions"],
     groups: ["Group", "Owner", "Visibility", "Created", "Actions"],
@@ -1300,6 +1362,12 @@ function ManagementDashboard({ user }) {
       ["ADMIN", "Admin"],
       ["ACTIVE", "Active"],
       ["LOCKED", "Locked"],
+    ],
+    admins: [
+      ["", "All administrators"],
+      ["ACTIVE", "Active"],
+      ["LOCKED", "Locked"],
+      ["DELETED", "Deleted"],
     ],
     products: [
       ["", "All statuses"],

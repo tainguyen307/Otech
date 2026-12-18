@@ -18,7 +18,7 @@ Otech là ứng dụng cộng đồng và mua bán hàng hóa đã qua sử dụ
 - Khám phá nhóm theo danh mục hàng hóa; tạo, sửa, xóa nhóm; xem riêng nhóm đã sở hữu và nhóm đã tham gia; tham gia nhóm công khai hoặc gửi yêu cầu vào nhóm riêng tư.
 - Đăng bài trong nhóm, đính kèm ảnh; quản trị viên nhóm có thể bật/tắt duyệt bài, duyệt/từ chối bài viết và yêu cầu tham gia.
 - Dashboard vận hành cho Manager/Admin: tìm kiếm người dùng, kiểm duyệt sản phẩm/bài viết/nhóm cộng đồng và xử lý báo cáo.
-- Admin tạo, khóa/mở khóa, vô hiệu hóa Manager và chuyển vai trò giữa User/Manager.
+- Admin chuyển User/Manager lên Admin; Admin có tài khoản được tạo sớm hơn có thể hạ quyền Admin tạo sau. Admin có thể tự hạ quyền nếu không phải Admin hoạt động cuối cùng.
 - Giao diện responsive, hỗ trợ chế độ sáng/tối và cài đặt PWA.
 
 Các luồng marketplace, hạn mức đăng tin, đẩy tin, xác nhận giao dịch và đánh giá sau giao dịch được triển khai qua API thật. Thanh toán hiện là chuyển khoản QR và đối soát thủ công; hệ thống không kết nối cổng thanh toán, không giữ tiền và không xử lý vận chuyển. Admin phải cấu hình QR cùng ít nhất một gói dịch vụ trước khi người dùng có thể mua. Manager/Admin chỉ duyệt sau khi kiểm tra giao dịch thực nhận, số tiền, mã chuyển khoản và bằng chứng. Bot tự động chống spam chưa được triển khai. Nhóm được lưu trong bảng `groups` và dùng API `/api/groups`. Thông báo cho người dùng thông thường chưa được kết nối đầy đủ; một số khu vực giao diện cũ còn là nội dung giữ chỗ.
@@ -186,7 +186,8 @@ Các endpoint dùng tiền tố `/api`.
 | `PATCH` | `/manager/reports/{id}` | Manager/Admin | Chấp nhận báo cáo để ẩn/khóa đối tượng hoặc từ chối; chỉ xử lý báo cáo đang chờ |
 | `POST` | `/admin/managers` | Admin | Tạo tài khoản Manager đã xác minh email |
 | `PATCH`, `DELETE` | `/admin/managers/{id}` và `/admin/managers/{id}/status` | Admin | Đổi trạng thái Manager hoặc vô hiệu hóa tài khoản (xóa mềm) |
-| `PATCH` | `/admin/users/{id}/role` | Admin | Chuyển vai trò USER↔MANAGER; không cấp hoặc sửa vai trò Admin |
+| `GET` | `/admin/users?search=&status=&page=&size=` | Admin | Liệt kê tài khoản Admin |
+| `PATCH` | `/admin/users/{id}/role` | Admin | Chuyển USER/MANAGER/ADMIN; chỉ admin có `users.created_at` sớm hơn mới được hạ quyền admin khác; admin có thể tự hạ quyền nếu không phải admin hoạt động cuối |
 | `GET` | `/groups?search=&categoryId=&page=&size=` | Công khai | Khám phá nhóm theo tên và danh mục hàng hóa |
 | `GET` | `/groups/mine`, `/groups/joined` | Đã xác thực | Danh sách nhóm do người dùng sở hữu hoặc đã tham gia |
 | `GET` | `/groups/{id}` | Công khai/nhóm riêng tư | Thông tin chi tiết nhóm |
@@ -197,7 +198,7 @@ Các endpoint dùng tiền tố `/api`.
 | `GET`, `PUT` | `/groups/{id}/posts/pending`, `/groups/{id}/posts/{postId}/moderation?status=APPROVED\|REJECTED` | Chủ nhóm/Moderator | Duyệt hoặc từ chối bài đang chờ |
 | `PUT`, `DELETE` | `/groups/{id}/posts/{postId}` | Tác giả; Moderator có thể quản lý bài | Sửa hoặc xóa bài viết nhóm |
 
-Dashboard dùng chung tại `/manager` cho Manager và `/admin` cho Admin. Manager chỉ vận hành User/nội dung/báo cáo; Admin có thêm tab quản lý Manager và thay đổi vai trò. Các thao tác quản trị được kiểm tra tại backend; khóa tài khoản cũng vô hiệu hóa JWT đang còn hạn.
+Dashboard dùng chung tại `/manager` cho Manager và `/admin` cho Admin. Manager chỉ vận hành User/nội dung/báo cáo; Admin có thêm tab quản lý Manager, Admin và thay đổi vai trò. Thứ bậc Admin được xác định theo `users.created_at`; các admin có cùng thời điểm tạo tài khoản không thể hạ quyền lẫn nhau. Các thao tác quản trị được kiểm tra tại backend; khóa tài khoản cũng vô hiệu hóa JWT đang còn hạn.
 
 `GET /products` nhận `search`, `categoryId`, `minPrice`, `maxPrice`, `condition`, `location`, `status`, `sort`, `cursor` và `limit` (tối đa 48). `sort` cho phép `newest`, `oldest`, `price-asc`, `price-desc`; mặc định chỉ trả `SELLING`, còn tin `HIDDEN` không xuất hiện công khai. Kết quả có dạng `{ "items": [...], "hasMore": true, "nextCursor": "..." }`; dùng cursor trả về cho trang tiếp theo.
 
