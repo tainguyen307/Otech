@@ -185,7 +185,7 @@ export default function HomeScreen({
       if (navigator.share) {
         await navigator.share({
           title: post.title,
-          text: post.copy,
+          text: post.content,
           url: shareUrl.href,
         });
       } else if (navigator.clipboard?.writeText) {

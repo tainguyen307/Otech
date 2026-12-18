@@ -3,13 +3,16 @@ package com.vn.otech.post.service;
 import com.vn.otech.auth.repository.UserRepository;
 import com.vn.otech.entity.AccountStatus;
 import com.vn.otech.entity.Comment;
+import com.vn.otech.entity.GroupVisibility;
 import com.vn.otech.entity.Post;
 import com.vn.otech.entity.PostImage;
 import com.vn.otech.entity.PostLike;
 import com.vn.otech.entity.PostLikeId;
 import com.vn.otech.entity.PostShare;
+import com.vn.otech.entity.GroupPostStatus;
 import com.vn.otech.entity.NotificationType;
 import com.vn.otech.entity.User;
+import com.vn.otech.group.repository.GroupMemberRepository;
 import com.vn.otech.notification.service.NotificationService;
 import com.vn.otech.post.dto.CommentRequest;
 import com.vn.otech.post.dto.CommentResponse;
@@ -45,6 +48,7 @@ public class PostService {
     private final PostImageRepository postImageRepository;
     private final PostShareRepository postShareRepository;
     private final NotificationService notificationService;
+    private final GroupMemberRepository groupMemberRepository;
 
     public PostService(
             PostRepository postRepository,
@@ -53,7 +57,8 @@ public class PostService {
             CommentRepository commentRepository,
             PostImageRepository postImageRepository,
             PostShareRepository postShareRepository,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            GroupMemberRepository groupMemberRepository) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.postLikeRepository = postLikeRepository;
@@ -61,6 +66,7 @@ public class PostService {
         this.postImageRepository = postImageRepository;
         this.postShareRepository = postShareRepository;
         this.notificationService = notificationService;
+        this.groupMemberRepository = groupMemberRepository;
     }
 
     public List<PostResponse> listPosts() {
@@ -69,11 +75,11 @@ public class PostService {
 
     public List<PostResponse> listPosts(String email) {
         UUID viewerId = email == null ? null : findActiveUser(email).getId();
-        return toResponses(postRepository.findByHiddenFalseOrderByCreatedAtDesc(), viewerId);
+        return toResponses(postRepository.findByGroupIsNullAndHiddenFalseOrderByCreatedAtDesc(), viewerId);
     }
 
     public List<PostResponse> listPostsByAuthor(UUID authorId) {
-        return toResponses(postRepository.findByAuthor_IdAndHiddenFalseOrderByCreatedAtDesc(authorId), null);
+        return toResponses(postRepository.findByAuthor_IdAndGroupIsNullAndHiddenFalseOrderByCreatedAtDesc(authorId), null);
     }
 
     public List<PostResponse> searchPosts(String query, String email, Pageable pageable) {
@@ -83,9 +89,53 @@ public class PostService {
         }
         UUID viewerId = email == null ? null : findActiveUser(email).getId();
         return toResponses(
-                postRepository.findByHiddenFalseAndContentContainingIgnoreCaseAndAuthor_StatusOrderByCreatedAtDesc(
+                postRepository.findByGroupIsNullAndHiddenFalseAndContentContainingIgnoreCaseAndAuthor_StatusOrderByCreatedAtDesc(
                         normalizedQuery, AccountStatus.ACTIVE, pageable)
                         .getContent(),
+                viewerId);
+    }
+
+    public List<PostResponse> listPostsByGroup(UUID groupId, String email) {
+        User viewer = email == null ? null : findActiveUser(email);
+        List<Post> posts = postRepository.findByGroup_IdAndHiddenFalseOrderByCreatedAtDesc(groupId).stream()
+                .filter(post -> post.getStatus() == GroupPostStatus.APPROVED
+                        || (viewer != null && post.getAuthor() != null
+                                && post.getAuthor().getId().equals(viewer.getId())))
+                .toList();
+        return toResponses(posts, viewer == null ? null : viewer.getId());
+    }
+
+    public List<PostResponse> listGroupPostsByStatus(
+            UUID groupId, GroupPostStatus status, String email) {
+        UUID viewerId = email == null ? null : findActiveUser(email).getId();
+        return toResponses(
+                postRepository.findByGroup_IdAndStatusAndHiddenFalseOrderByCreatedAtDesc(groupId, status),
+                viewerId);
+    }
+
+    public List<PostResponse> listHiddenGroupPosts(UUID groupId, String email) {
+        UUID viewerId = email == null ? null : findActiveUser(email).getId();
+        return toResponses(postRepository.findByGroup_IdAndHiddenTrueOrderByCreatedAtDesc(groupId), viewerId);
+    }
+
+    public PostResponse toPostResponse(Post post, UUID viewerId) {
+        return toResponses(List.of(post), viewerId).getFirst();
+    }
+
+    public PostResponse getPostById(String email, UUID postId) {
+        User viewer = email == null ? null : findActiveUser(email);
+        Post post = findVisiblePost(postId, viewer);
+        return toResponses(List.of(post), viewer == null ? null : viewer.getId()).getFirst();
+    }
+
+    public List<PostResponse> listPublicGroupPosts(List<UUID> groupIds, String email) {
+        UUID viewerId = email == null ? null : findActiveUser(email).getId();
+        if (groupIds.isEmpty()) {
+            return List.of();
+        }
+        return toResponses(
+                postRepository.findByGroup_IdInAndStatusAndHiddenFalseOrderByCreatedAtDesc(
+                        groupIds, GroupPostStatus.APPROVED),
                 viewerId);
     }
 
@@ -104,7 +154,7 @@ public class PostService {
     @Transactional
     public PostResponse update(String email, UUID postId, PostRequest request) {
         User author = findActiveUser(email);
-        Post post = requireOwner(findVisiblePost(postId), author);
+        Post post = requireOwner(findRegularVisiblePost(postId, author), author);
         post.setContent(request.content().trim());
         post = postRepository.saveAndFlush(post);
         replaceImage(post, request.imageUrl());
@@ -114,7 +164,7 @@ public class PostService {
     @Transactional
     public void delete(String email, UUID postId) {
         User author = findActiveUser(email);
-        Post post = requireOwner(findVisiblePost(postId), author);
+        Post post = requireOwner(findRegularVisiblePost(postId, author), author);
         post.setHidden(true);
         postRepository.save(post);
     }
@@ -122,7 +172,7 @@ public class PostService {
     @Transactional
     public PostInteractionResponse like(String email, UUID postId) {
         User user = findActiveUser(email);
-        Post post = findVisiblePost(postId);
+        Post post = findVisiblePost(postId, user);
         if (!postLikeRepository.existsByUser_IdAndPost_Id(user.getId(), postId)) {
             PostLike like = new PostLike();
             like.setId(new PostLikeId(user.getId(), postId));
@@ -144,13 +194,14 @@ public class PostService {
     @Transactional
     public PostInteractionResponse unlike(String email, UUID postId) {
         User user = findActiveUser(email);
-        findVisiblePost(postId);
+        findVisiblePost(postId, user);
         postLikeRepository.deleteByUser_IdAndPost_Id(user.getId(), postId);
         return interactions(postId, user.getId());
     }
 
-    public List<CommentResponse> listComments(UUID postId) {
-        findVisiblePost(postId);
+    public List<CommentResponse> listComments(String email, UUID postId) {
+        User viewer = email == null ? null : findActiveUser(email);
+        findVisiblePost(postId, viewer);
         return commentRepository.findByPost_IdOrderByCreatedAtAsc(postId).stream()
                 .map(this::toCommentResponse)
                 .map(comment -> comment.hidden()
@@ -171,7 +222,7 @@ public class PostService {
     @Transactional
     public CommentResponse createComment(String email, UUID postId, CommentRequest request) {
         User user = findActiveUser(email);
-        Post post = findVisiblePost(postId);
+        Post post = findVisiblePost(postId, user);
         Comment parent = request.parentCommentId() == null
                 ? null
                 : findVisibleComment(request.parentCommentId());
@@ -199,8 +250,8 @@ public class PostService {
 
     @Transactional
     public CommentResponse updateComment(String email, UUID postId, UUID commentId, CommentRequest request) {
-        findVisiblePost(postId);
         User user = findActiveUser(email);
+        findVisiblePost(postId, user);
         Comment comment = requireOwner(findVisibleComment(commentId), user);
         if (!comment.getPost().getId().equals(postId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found");
@@ -213,6 +264,7 @@ public class PostService {
     @Transactional
     public PostInteractionResponse deleteComment(String email, UUID postId, UUID commentId) {
         User user = findActiveUser(email);
+        findVisiblePost(postId, user);
         Comment comment = requireOwner(findVisibleComment(commentId), user);
         if (!comment.getPost().getId().equals(postId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comment not found");
@@ -224,14 +276,14 @@ public class PostService {
 
     public PostInteractionResponse getInteractions(String email, UUID postId) {
         User user = email == null ? null : findActiveUser(email);
-        findVisiblePost(postId);
+        findVisiblePost(postId, user);
         return interactions(postId, user == null ? null : user.getId());
     }
 
     @Transactional
     public PostInteractionResponse share(String email, UUID postId) {
         User user = findActiveUser(email);
-        Post post = findVisiblePost(postId);
+        Post post = findVisiblePost(postId, user);
         if (!postShareRepository.existsByUser_IdAndPost_Id(user.getId(), postId)) {
             PostShare share = new PostShare();
             share.setUser(user);
@@ -273,23 +325,24 @@ public class PostService {
         String authorName = author == null ? "Otech member" : author.getFullName();
         String handle = author == null ? "" : "@" + author.getEmail().split("@", 2)[0];
         String avatarUrl = author == null || author.getAvatarUrl() == null ? "" : author.getAvatarUrl();
-        String imageUrl = images.getOrDefault(post.getId(), List.of()).stream().findFirst().orElse("");
+        List<String> imageUrls = images.getOrDefault(post.getId(), List.of());
         return new PostResponse(
                 post.getId(),
+                post.getGroup() == null ? null : post.getGroup().getId(),
                 author == null ? null : author.getId(),
                 authorName,
                 handle,
                 formatAge(post.getCreatedAt()),
                 avatarUrl,
-                imageUrl,
-                titleFrom(post.getContent()),
+                imageUrls,
                 post.getContent(),
-                "",
+                "Community post",//tag
+                post.getStatus(),
                 likes.getOrDefault(post.getId(), 0L),
                 comments.getOrDefault(post.getId(), 0L),
-                "Community post",
                 shares.getOrDefault(post.getId(), 0L),
-                author != null && likedPostIds.contains(post.getId()));
+                author != null && likedPostIds.contains(post.getId())
+        );
     }
 
     private Map<UUID, Long> toCountMap(List<PostCount> counts) {
@@ -327,11 +380,35 @@ public class PostService {
                 comment.isHidden());
     }
 
-    private Post findVisiblePost(UUID postId) {
+    private Post findRegularVisiblePost(UUID postId, User viewer) {
+        Post post = findVisiblePost(postId, viewer);
+        if (post.getGroup() != null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Post not found");
+        }
+        return post;
+    }
+
+    private Post findVisiblePost(UUID postId, User viewer) {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Post not found"));
         if (post.isHidden()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Post not found");
+        }
+        if (post.getGroup() != null) {
+            var group = post.getGroup();
+            if (group.isHidden() || post.getStatus() != GroupPostStatus.APPROVED) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Post not found");
+            }
+            boolean owner = group.getOwner() != null
+                    && viewer != null
+                    && group.getOwner().getId().equals(viewer.getId());
+            if (group.getVisibility() == GroupVisibility.PRIVATE
+                    && !owner
+                    && (viewer == null
+                            || !groupMemberRepository.existsById_GroupIdAndId_UserId(
+                                    group.getId(), viewer.getId()))) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Post not found");
+            }
         }
         return post;
     }
@@ -366,13 +443,6 @@ public class PostService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your account is not active");
         }
         return user;
-    }
-
-    private String titleFrom(String content) {
-        if (content == null || content.isBlank()) {
-            return "Community post";
-        }
-        return content.length() > 56 ? content.substring(0, 56) + "..." : content;
     }
 
     private String shorten(String content) {

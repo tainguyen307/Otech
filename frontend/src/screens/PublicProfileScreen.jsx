@@ -12,6 +12,7 @@ import {
 import ReportAction from "../components/ReportAction";
 import PostCard from "../components/PostCard";
 import { apiErrorMessage, apiFetch } from "../lib/api";
+import Avatar from "../components/Avatar";
 
 function formatJoinedAt(value) {
   if (!value) return "Otech member";
@@ -145,16 +146,8 @@ export default function PublicProfileScreen({
               <div className="h-40 bg-[linear-gradient(115deg,rgba(8,124,245,0.95),rgba(14,165,233,0.65))] sm:h-52" />
               <div className="px-6 sm:px-8">
                 <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
-                  <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-[#eaf3ff] text-[#087cf5] shadow-md dark:border-slate-900 dark:bg-slate-800">
-                    {profile.avatarUrl ? (
-                      <img
-                        src={profile.avatarUrl}
-                        alt={`${profile.fullName}'s profile`}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <UserRound size={34} />
-                    )}
+                  <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-[#eaf3ff] text-[#087cf5] shadow-md dark:border-slate-900 dark:bg-slate-800">
+                    <Avatar src={profile.avatarUrl} name={profile.fullName} className="h-full w-full" />
                   </div>
                   {!isOwnProfile && (
                     <div className="mb-1 flex flex-wrap gap-2">

@@ -37,6 +37,12 @@ public class PostController {
         return postService.listPosts(principal == null ? null : principal.getUsername());
     }
 
+    @GetMapping("/{postId}")
+    public PostResponse getPost(
+            @AuthenticationPrincipal UserDetails principal, @PathVariable UUID postId) {
+        return postService.getPostById(principal == null ? null : principal.getUsername(), postId);
+    }
+
     @PostMapping
     public ResponseEntity<PostResponse> createPost(
             @AuthenticationPrincipal UserDetails principal,
@@ -83,8 +89,9 @@ public class PostController {
     }
 
     @GetMapping("/{postId}/comments")
-    public List<CommentResponse> listComments(@PathVariable UUID postId) {
-        return postService.listComments(postId);
+    public List<CommentResponse> listComments(
+            @AuthenticationPrincipal UserDetails principal, @PathVariable UUID postId) {
+        return postService.listComments(principal == null ? null : principal.getUsername(), postId);
     }
 
     @PostMapping("/{postId}/comments")

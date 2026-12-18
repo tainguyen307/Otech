@@ -10,6 +10,8 @@ import static org.mockito.Mockito.when;
 import com.vn.otech.auth.repository.UserRepository;
 import com.vn.otech.entity.AccountStatus;
 import com.vn.otech.entity.Group;
+import com.vn.otech.entity.GroupPostStatus;
+import com.vn.otech.entity.GroupVisibility;
 import com.vn.otech.entity.Post;
 import com.vn.otech.entity.Product;
 import com.vn.otech.entity.Report;
@@ -19,6 +21,7 @@ import com.vn.otech.entity.Role;
 import com.vn.otech.entity.RoleName;
 import com.vn.otech.entity.User;
 import com.vn.otech.group.repository.GroupRepository;
+import com.vn.otech.group.repository.GroupMemberRepository;
 import com.vn.otech.market.repository.ProductRepository;
 import com.vn.otech.post.repository.PostRepository;
 import com.vn.otech.report.dto.ReportRequest;
@@ -41,6 +44,7 @@ class ReportServiceTest {
     @Mock private ProductRepository productRepository;
     @Mock private PostRepository postRepository;
     @Mock private GroupRepository groupRepository;
+    @Mock private GroupMemberRepository groupMemberRepository;
 
     private ReportService reportService;
     private User reporter;
@@ -48,7 +52,8 @@ class ReportServiceTest {
     @BeforeEach
     void setUp() {
         reportService = new ReportService(
-                reportRepository, userRepository, productRepository, postRepository, groupRepository);
+                reportRepository, userRepository, productRepository, postRepository, groupRepository,
+                groupMemberRepository);
         reporter = user("reporter@example.com", RoleName.USER);
         when(userRepository.findByEmailIgnoreCase(reporter.getEmail())).thenReturn(Optional.of(reporter));
         when(userRepository.findByIdForUpdate(reporter.getId())).thenReturn(Optional.of(reporter));
@@ -114,6 +119,65 @@ class ReportServiceTest {
         Post post = new Post();
         post.setId(postId);
         post.setHidden(true);
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+
+        assertThrows(ResponseStatusException.class, () -> reportService.createReport(
+                reporter.getEmail(), new ReportRequest(ReportTargetType.POST, postId, "A valid reason here")));
+        verify(reportRepository, never()).save(any(Report.class));
+    }
+
+    @Test
+    void allowsReportingAnApprovedPublicGroupPost() {
+        UUID postId = UUID.randomUUID();
+        Group group = new Group();
+        group.setId(UUID.randomUUID());
+        Post post = new Post();
+        post.setId(postId);
+        post.setGroup(group);
+        post.setAuthor(user("author@example.com", RoleName.USER));
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+        when(reportRepository.save(any(Report.class))).thenAnswer(invocation -> {
+            Report report = invocation.getArgument(0);
+            report.setId(UUID.randomUUID());
+            return report;
+        });
+
+        ReportResponse response = reportService.createReport(
+                reporter.getEmail(), new ReportRequest(ReportTargetType.POST, postId, "A valid reason here"));
+
+        assertEquals(postId, response.targetId());
+    }
+
+    @Test
+    void rejectsPrivateGroupPostReportsFromNonMembersByUuid() {
+        UUID postId = UUID.randomUUID();
+        Group group = new Group();
+        group.setId(UUID.randomUUID());
+        group.setVisibility(GroupVisibility.PRIVATE);
+        group.setOwner(user("owner@example.com", RoleName.USER));
+        Post post = new Post();
+        post.setId(postId);
+        post.setGroup(group);
+        post.setAuthor(user("author@example.com", RoleName.USER));
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+        when(groupMemberRepository.existsById_GroupIdAndId_UserId(group.getId(), reporter.getId()))
+                .thenReturn(false);
+
+        assertThrows(ResponseStatusException.class, () -> reportService.createReport(
+                reporter.getEmail(), new ReportRequest(ReportTargetType.POST, postId, "A valid reason here")));
+        verify(reportRepository, never()).save(any(Report.class));
+    }
+
+    @Test
+    void rejectsReportsForPendingGroupPostsByUuid() {
+        UUID postId = UUID.randomUUID();
+        Group group = new Group();
+        group.setId(UUID.randomUUID());
+        Post post = new Post();
+        post.setId(postId);
+        post.setGroup(group);
+        post.setStatus(GroupPostStatus.PENDING);
+        post.setAuthor(user("author@example.com", RoleName.USER));
         when(postRepository.findById(postId)).thenReturn(Optional.of(post));
 
         assertThrows(ResponseStatusException.class, () -> reportService.createReport(

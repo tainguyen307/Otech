@@ -3,8 +3,8 @@ import { useState } from "react";
 import { apiErrorMessage, apiFetch } from "../lib/api";
 
 export default function PostComposer({ post, isSaving, onSave, onCancel }) {
-  const [content, setContent] = useState(post?.copy || "");
-  const [imageUrl, setImageUrl] = useState(post?.image || "");
+  const [content, setContent] = useState(post?.content || "");
+  const [imageUrl, setImageUrl] = useState(post?.images?.[0] || "");
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState("");
 

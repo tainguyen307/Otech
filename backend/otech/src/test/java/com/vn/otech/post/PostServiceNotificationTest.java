@@ -13,6 +13,7 @@ import com.vn.otech.entity.Comment;
 import com.vn.otech.entity.NotificationType;
 import com.vn.otech.entity.Post;
 import com.vn.otech.entity.User;
+import com.vn.otech.group.repository.GroupMemberRepository;
 import com.vn.otech.notification.service.NotificationService;
 import com.vn.otech.post.dto.CommentRequest;
 import com.vn.otech.post.repository.CommentRepository;
@@ -38,6 +39,7 @@ class PostServiceNotificationTest {
     @Mock private PostImageRepository postImageRepository;
     @Mock private PostShareRepository postShareRepository;
     @Mock private NotificationService notificationService;
+    @Mock private GroupMemberRepository groupMemberRepository;
 
     @Test
     void notifiesPostAuthorOnlyForNewLikes() {
@@ -95,7 +97,8 @@ class PostServiceNotificationTest {
                 commentRepository,
                 postImageRepository,
                 postShareRepository,
-                notificationService);
+                notificationService,
+                groupMemberRepository);
     }
 
     private User user(String email) {

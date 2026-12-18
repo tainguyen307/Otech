@@ -7,26 +7,29 @@ import com.vn.otech.entity.Group;
 import com.vn.otech.entity.GroupJoinRequest;
 import com.vn.otech.entity.GroupMember;
 import com.vn.otech.entity.GroupMemberId;
-import com.vn.otech.entity.GroupPost;
-import com.vn.otech.entity.GroupPostImage;
 import com.vn.otech.entity.GroupPostStatus;
 import com.vn.otech.entity.GroupVisibility;
 import com.vn.otech.entity.NotificationType;
+import com.vn.otech.entity.Post;
+import com.vn.otech.entity.PostImage;
 import com.vn.otech.entity.RoleName;
 import com.vn.otech.entity.User;
 import com.vn.otech.group.dto.GroupJoinRequestResponse;
 import com.vn.otech.group.dto.GroupPageResponse;
-import com.vn.otech.group.dto.GroupPostResponse;
 import com.vn.otech.group.dto.GroupRequest;
 import com.vn.otech.group.dto.GroupResponse;
 import com.vn.otech.group.repository.GroupJoinRequestRepository;
 import com.vn.otech.group.repository.GroupMemberRepository;
-import com.vn.otech.group.repository.GroupPostImageRepository;
-import com.vn.otech.group.repository.GroupPostRepository;
 import com.vn.otech.group.repository.GroupProjection;
 import com.vn.otech.group.repository.GroupRepository;
 import com.vn.otech.market.repository.CategoryRepository;
 import com.vn.otech.notification.service.NotificationService;
+import com.vn.otech.post.dto.PostRequest;
+import com.vn.otech.post.dto.PostResponse;
+import com.vn.otech.post.repository.PostImageRepository;
+import com.vn.otech.post.repository.PostRepository;
+import com.vn.otech.post.service.PostService;
+
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
@@ -44,20 +47,22 @@ public class GroupService {
     private final GroupRepository groupRepository;
     private final GroupMemberRepository memberRepository;
     private final GroupJoinRequestRepository joinRequestRepository;
-    private final GroupPostRepository postRepository;
-    private final GroupPostImageRepository postImageRepository;
+    private final PostRepository postRepository;
+    private final PostImageRepository postImageRepository;
     private final CategoryRepository categoryRepository;
     private final UserRepository userRepository;
+    private final PostService postService;
     private final NotificationService notificationService;
 
     public GroupService(
             GroupRepository groupRepository,
             GroupMemberRepository memberRepository,
             GroupJoinRequestRepository joinRequestRepository,
-            GroupPostRepository postRepository,
-            GroupPostImageRepository postImageRepository,
+            PostRepository postRepository,
+            PostImageRepository postImageRepository,
             CategoryRepository categoryRepository,
             UserRepository userRepository,
+            PostService postService,
             NotificationService notificationService) {
         this.groupRepository = groupRepository;
         this.memberRepository = memberRepository;
@@ -66,6 +71,7 @@ public class GroupService {
         this.postImageRepository = postImageRepository;
         this.categoryRepository = categoryRepository;
         this.userRepository = userRepository;
+        this.postService = postService;
         this.notificationService = notificationService;
     }
 
@@ -107,7 +113,9 @@ public class GroupService {
                 .orElse(null);
         return toResponse(
                 group,
-                ownerOf(group, viewer) ? "OWNER" : member == null ? null : member.getRole(),
+                ownerOf(group, viewer)
+                        ? "OWNER"
+                        : isGlobalModerator(viewer) ? "MODERATOR" : member == null ? null : member.getRole(),
                 ownerOf(group, viewer) || member != null,
                 requestStatus);
     }
@@ -245,90 +253,121 @@ public class GroupService {
         member.setRole(role);
     }
 
-    public List<GroupPostResponse> listPosts(String email, UUID groupId) {
+    public List<PostResponse> listGroupPosts(String email, UUID groupId) {
         Group group = requireVisibleGroup(groupId);
         User viewer = findOptionalActiveUser(email);
         GroupMember member = viewer == null ? null : memberRepository
                 .findById_GroupIdAndId_UserId(groupId, viewer.getId()).orElse(null);
-        if (group.getVisibility() == GroupVisibility.PRIVATE && member == null && !ownerOf(group, viewer)) {
-            throw groupNotFound();
+        if (group.getVisibility() == GroupVisibility.PRIVATE
+                && member == null && !ownerOf(group, viewer) && !isGlobalModerator(viewer)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Posts are only visible to members. Request to join and wait for an admin to approve your request.");
         }
-        boolean moderator = viewer != null && (isAdministrator(viewer) || isModerator(group, viewer));
-        return postRepository.findByGroup_IdOrderByCreatedAtDesc(groupId).stream()
-                .filter(post -> post.getStatus() == GroupPostStatus.APPROVED
-                        || (viewer != null && post.getAuthor().getId().equals(viewer.getId()))
-                        || (moderator && post.getStatus() == GroupPostStatus.PENDING))
-                .map(this::toPostResponse)
-                .toList();
+        return postService.listPostsByGroup(groupId, email);
     }
 
-    public List<GroupPostResponse> listPendingPosts(String email, UUID groupId) {
+    public List<PostResponse> listPublicGroupPosts(String email) {
+        List<Group> visibleGroups = groupRepository.findByVisibilityAndHiddenFalse(GroupVisibility.PUBLIC);
+        List<UUID> visibleGroupIds = visibleGroups.stream().map(Group::getId).toList();
+        return postService.listPublicGroupPosts(visibleGroupIds, email);
+    }
+
+    public List<PostResponse> listPendingPosts(String email, UUID groupId) {
         Group group = requireVisibleGroup(groupId);
         requireModerator(group, findActiveUser(email));
-        return postRepository.findByGroup_IdAndStatusOrderByCreatedAtDesc(groupId, GroupPostStatus.PENDING).stream()
-                .map(this::toPostResponse)
-                .toList();
+        return postService.listGroupPostsByStatus(groupId, GroupPostStatus.PENDING, email);
+    }
+
+    public List<PostResponse> listRejectedPosts(String email, UUID groupId) {
+        Group group = requireVisibleGroup(groupId);
+        requireModerator(group, findActiveUser(email));
+        return postService.listGroupPostsByStatus(groupId, GroupPostStatus.REJECTED, email);
+    }
+
+    public List<PostResponse> listHiddenPosts(String email, UUID groupId) {
+        Group group = requireVisibleGroup(groupId);
+        requireModerator(group, findActiveUser(email));
+        return postService.listHiddenGroupPosts(groupId, email);
     }
 
     @Transactional
-    public GroupPostResponse createPost(
-            String email, UUID groupId, com.vn.otech.group.dto.GroupPostRequest request) {
+    public PostResponse createPost(
+            String email, UUID groupId, PostRequest request) {
         User author = findActiveUser(email);
         Group group = requireVisibleGroup(groupId);
         requireMembership(group, author);
-        GroupPost post = new GroupPost();
+        Post post = new Post();
         post.setGroup(group);
         post.setAuthor(author);
         post.setContent(request.content().trim());
         post.setStatus(shouldRequireApproval(group, author) ? GroupPostStatus.PENDING : GroupPostStatus.APPROVED);
         post = postRepository.saveAndFlush(post);
         savePostImage(post, request.imageUrl());
-        return toPostResponse(post);
+        return postService.toPostResponse(post, author.getId());
     }
 
     @Transactional
-    public GroupPostResponse updatePost(
-            String email, UUID groupId, UUID postId, com.vn.otech.group.dto.GroupPostRequest request) {
+    public PostResponse updatePost(
+            String email, UUID groupId, UUID postId, PostRequest request) {
         User editor = findActiveUser(email);
         Group group = requireVisibleGroup(groupId);
-        GroupPost post = findPost(groupId, postId);
-        boolean moderator = isAdministrator(editor) || isModerator(group, editor);
-        if (!post.getAuthor().getId().equals(editor.getId()) && !moderator) {
+        Post post = findPost(groupId, postId);
+        if (!isPostAuthor(post, editor)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot edit this group post");
         }
         post.setContent(request.content().trim());
         post.setStatus(shouldRequireApproval(group, editor) ? GroupPostStatus.PENDING : GroupPostStatus.APPROVED);
-        postImageRepository.deleteByGroupPost_Id(postId);
+        postImageRepository.deleteByPost_Id(postId);
         savePostImage(post, request.imageUrl());
-        return toPostResponse(postRepository.save(post));
+        return postService.toPostResponse(postRepository.save(post), editor.getId());
     }
 
     @Transactional
     public void deletePost(String email, UUID groupId, UUID postId) {
         User user = findActiveUser(email);
         Group group = requireVisibleGroup(groupId);
-        GroupPost post = findPost(groupId, postId);
-        if (!post.getAuthor().getId().equals(user.getId())
-                && !isAdministrator(user) && !isModerator(group, user)) {
+        Post post = findPost(groupId, postId);
+        if (!isPostAuthor(post, user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot delete this group post");
         }
         postRepository.delete(post);
     }
 
     @Transactional
-    public GroupPostResponse reviewPost(String email, UUID groupId, UUID postId, GroupPostStatus decision) {
+    public void hidePost(String email, UUID groupId, UUID postId) {
+        Group group = requireVisibleGroup(groupId);
+        User moderator = findActiveUser(email);
+        requireModerator(group, moderator);
+        Post post = findPost(groupId, postId);
+        post.setHidden(true);
+        postRepository.save(post);
+    }
+
+    @Transactional
+    public PostResponse restorePost(String email, UUID groupId, UUID postId) {
+        Group group = requireVisibleGroup(groupId);
+        User moderator = findActiveUser(email);
+        requireModerator(group, moderator);
+        Post post = postRepository.findByIdAndGroup_IdAndHiddenTrue(postId, groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hidden group post not found"));
+        post.setHidden(false);
+        return postService.toPostResponse(postRepository.save(post), moderator.getId());
+    }
+
+    @Transactional
+    public PostResponse reviewPost(String email, UUID groupId, UUID postId, GroupPostStatus decision) {
         Group group = requireVisibleGroup(groupId);
         User moderator = findActiveUser(email);
         requireModerator(group, moderator);
         if (decision != GroupPostStatus.APPROVED && decision != GroupPostStatus.REJECTED) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Review decision must be APPROVED or REJECTED");
         }
-        GroupPost post = findPost(groupId, postId);
-        if (post.getStatus() != GroupPostStatus.PENDING) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only pending posts can be reviewed");
+        Post post = findPost(groupId, postId);
+        if (post.getStatus() != GroupPostStatus.PENDING
+                && !(decision == GroupPostStatus.APPROVED && post.getStatus() == GroupPostStatus.REJECTED)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only pending or rejected posts can be reviewed");
         }
         post.setStatus(decision);
-        return toPostResponse(postRepository.save(post));
+        return postService.toPostResponse(postRepository.save(post), moderator.getId());
     }
 
     private void applyRequest(Group group, GroupRequest request, boolean creating) {
@@ -387,33 +426,17 @@ public class GroupService {
                         + (group.getOwner() != null
                                 && !memberRepository.existsById_GroupIdAndId_UserId(
                                         group.getId(), group.getOwner().getId()) ? 1 : 0),
-                postRepository.countByGroup_IdAndStatus(group.getId(), GroupPostStatus.APPROVED),
+                postRepository.countByGroup_IdAndStatusAndHiddenFalse(group.getId(), GroupPostStatus.APPROVED),
                 role,
                 member,
                 requestStatus,
                 group.getCreatedAt());
     }
 
-    private GroupPostResponse toPostResponse(GroupPost post) {
-        List<String> imageUrls = postImageRepository.findByGroupPost_IdOrderById(post.getId()).stream()
-                .map(GroupPostImage::getImageUrl)
-                .toList();
-        return new GroupPostResponse(
-                post.getId(),
-                post.getGroup().getId(),
-                post.getAuthor().getId(),
-                post.getAuthor().getFullName(),
-                post.getAuthor().getAvatarUrl(),
-                post.getContent(),
-                imageUrls,
-                post.getStatus(),
-                post.getCreatedAt());
-    }
-
-    private void savePostImage(GroupPost post, String imageUrl) {
+    private void savePostImage(Post post, String imageUrl) {
         if (imageUrl != null && !imageUrl.isBlank()) {
-            GroupPostImage image = new GroupPostImage();
-            image.setGroupPost(post);
+            PostImage image = new PostImage();
+            image.setPost(post);
             image.setImageUrl(imageUrl.trim());
             postImageRepository.save(image);
         }
@@ -440,18 +463,24 @@ public class GroupService {
     }
 
     private void requireModerator(Group group, User user) {
-        if (!isAdministrator(user) && !isModerator(group, user)) {
+        if (!isModerator(group, user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Group moderator access required");
         }
     }
 
     private boolean isModerator(Group group, User user) {
-        if (ownerOf(group, user)) {
+        if (ownerOf(group, user) || isGlobalModerator(user)) {
             return true;
         }
         return memberRepository.findById_GroupIdAndId_UserId(group.getId(), user.getId())
                 .map(member -> "OWNER".equals(member.getRole()) || "MODERATOR".equals(member.getRole()))
                 .orElse(false);
+    }
+
+    private boolean isGlobalModerator(User user) {
+        return user != null && user.getRole() != null
+                && (user.getRole().getName() == RoleName.MANAGER
+                        || user.getRole().getName() == RoleName.ADMIN);
     }
 
     private boolean isAdministrator(User user) {
@@ -474,9 +503,13 @@ public class GroupService {
         return groupRepository.findById(groupId).orElseThrow(GroupService::groupNotFound);
     }
 
-    private GroupPost findPost(UUID groupId, UUID postId) {
-        return postRepository.findByIdAndGroup_Id(postId, groupId)
+    private Post findPost(UUID groupId, UUID postId) {
+        return postRepository.findByIdAndGroup_IdAndHiddenFalse(postId, groupId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group post not found"));
+    }
+
+    private boolean isPostAuthor(Post post, User user) {
+        return post.getAuthor() != null && post.getAuthor().getId().equals(user.getId());
     }
 
     private User findActiveUser(String email) {
