@@ -3,6 +3,7 @@ package com.vn.otech.group.controller;
 import com.vn.otech.entity.GroupPostStatus;
 import com.vn.otech.group.dto.GroupJoinDecisionRequest;
 import com.vn.otech.group.dto.GroupJoinRequestResponse;
+import com.vn.otech.group.dto.GroupMemberResponse;
 import com.vn.otech.group.dto.GroupMemberRoleRequest;
 import com.vn.otech.group.dto.GroupPageResponse;
 import com.vn.otech.group.dto.GroupRequest;
@@ -130,6 +131,13 @@ public class GroupController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/{groupId}/members")
+    public List<GroupMemberResponse> members(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID groupId) {
+        return groupService.listMembers(principal.getUsername(), groupId);
+    }
+
     @PatchMapping("/{groupId}/members/{memberId}")
     public ResponseEntity<Void> updateMemberRole(
             @AuthenticationPrincipal UserDetails principal,
@@ -137,6 +145,15 @@ public class GroupController {
             @PathVariable UUID memberId,
             @Valid @RequestBody GroupMemberRoleRequest request) {
         groupService.updateMemberRole(principal.getUsername(), groupId, memberId, request.role());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{groupId}/members/{memberId}")
+    public ResponseEntity<Void> removeMember(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID groupId,
+            @PathVariable UUID memberId) {
+        groupService.removeMember(principal.getUsername(), groupId, memberId);
         return ResponseEntity.noContent().build();
     }
 

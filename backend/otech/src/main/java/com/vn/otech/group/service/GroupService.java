@@ -15,6 +15,7 @@ import com.vn.otech.entity.PostImage;
 import com.vn.otech.entity.RoleName;
 import com.vn.otech.entity.User;
 import com.vn.otech.group.dto.GroupJoinRequestResponse;
+import com.vn.otech.group.dto.GroupMemberResponse;
 import com.vn.otech.group.dto.GroupPageResponse;
 import com.vn.otech.group.dto.GroupRequest;
 import com.vn.otech.group.dto.GroupResponse;
@@ -247,10 +248,38 @@ public class GroupService {
         }
         GroupMember member = memberRepository.findById_GroupIdAndId_UserId(groupId, memberId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group member not found"));
-        if ("OWNER".equals(member.getRole())) {
+        if ("OWNER".equals(member.getRole()) || ownerOf(group, member.getUser())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The group owner role cannot be changed");
         }
         member.setRole(role);
+    }
+
+    public List<GroupMemberResponse> listMembers(String email, UUID groupId) {
+        Group group = requireVisibleGroup(groupId);
+        requireModerator(group, findActiveUser(email));
+        return memberRepository.findById_GroupIdOrderByUser_FullName(groupId).stream()
+                .map(member -> new GroupMemberResponse(
+                        member.getUser().getId(),
+                        member.getUser().getFullName(),
+                        member.getUser().getAvatarUrl(),
+                        member.getRole()))
+                .toList();
+    }
+
+    @Transactional
+    public void removeMember(String email, UUID groupId, UUID memberId) {
+        Group group = requireVisibleGroup(groupId);
+        User moderator = findActiveUser(email);
+        requireModerator(group, moderator);
+        GroupMember member = memberRepository.findById_GroupIdAndId_UserId(groupId, memberId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group member not found"));
+        if ("OWNER".equals(member.getRole()) || ownerOf(group, member.getUser())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The group owner cannot be removed");
+        }
+        if (!ownerOf(group, moderator) && !"MEMBER".equals(member.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Moderators can only remove regular members");
+        }
+        memberRepository.delete(member);
     }
 
     public List<PostResponse> listGroupPosts(String email, UUID groupId) {

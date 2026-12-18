@@ -225,6 +225,207 @@ class GroupServiceTest {
     }
 
     @Test
+    void moderatorsCanListGroupMembersWithTheirRoles() {
+        UUID groupId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID(), "owner@example.com", "Owner");
+        User moderator = user(UUID.randomUUID(), "moderator@example.com", "Moderator");
+        User memberUser = user(UUID.randomUUID(), "member@example.com", "Member");
+        memberUser.setAvatarUrl("https://example.com/avatar.png");
+        Group group = new Group();
+        group.setId(groupId);
+        group.setOwner(owner);
+        GroupMember moderatorMembership = new GroupMember();
+        moderatorMembership.setRole("MODERATOR");
+        GroupMember member = new GroupMember();
+        member.setUser(memberUser);
+        member.setRole("MEMBER");
+        when(userRepository.findByEmailIgnoreCase(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, moderator.getId()))
+                .thenReturn(Optional.of(moderatorMembership));
+        when(memberRepository.findById_GroupIdOrderByUser_FullName(groupId)).thenReturn(List.of(member));
+
+        var members = service().listMembers(moderator.getEmail(), groupId);
+
+        assertEquals(1, members.size());
+        assertEquals(memberUser.getId(), members.getFirst().userId());
+        assertEquals("Member", members.getFirst().fullName());
+        assertEquals("https://example.com/avatar.png", members.getFirst().avatarUrl());
+        assertEquals("MEMBER", members.getFirst().role());
+    }
+
+    @Test
+    void nonModeratorCannotListGroupMembers() {
+        UUID groupId = UUID.randomUUID();
+        User member = user(UUID.randomUUID(), "member@example.com", "Member");
+        Group group = new Group();
+        group.setId(groupId);
+        when(userRepository.findByEmailIgnoreCase(member.getEmail())).thenReturn(Optional.of(member));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service().listMembers(member.getEmail(), groupId));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verify(memberRepository, never()).findById_GroupIdOrderByUser_FullName(groupId);
+    }
+
+    @Test
+    void moderatorCanRemoveRegularGroupMember() {
+        UUID groupId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID(), "owner@example.com", "Owner");
+        User moderator = user(UUID.randomUUID(), "moderator@example.com", "Moderator");
+        User memberUser = user(UUID.randomUUID(), "member@example.com", "Member");
+        Group group = new Group();
+        group.setId(groupId);
+        group.setOwner(owner);
+        GroupMember moderatorMembership = new GroupMember();
+        moderatorMembership.setRole("MODERATOR");
+        GroupMember member = new GroupMember();
+        member.setUser(memberUser);
+        member.setRole("MEMBER");
+        when(userRepository.findByEmailIgnoreCase(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, moderator.getId()))
+                .thenReturn(Optional.of(moderatorMembership));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, memberUser.getId()))
+                .thenReturn(Optional.of(member));
+
+        service().removeMember(moderator.getEmail(), groupId, memberUser.getId());
+
+        verify(memberRepository).delete(member);
+    }
+
+    @Test
+    void moderatorCannotRemoveMemberFromAnotherGroup() {
+        UUID groupId = UUID.randomUUID();
+        UUID memberId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID(), "owner@example.com", "Owner");
+        User moderator = user(UUID.randomUUID(), "moderator@example.com", "Moderator");
+        Group group = new Group();
+        group.setId(groupId);
+        group.setOwner(owner);
+        GroupMember moderatorMembership = new GroupMember();
+        moderatorMembership.setRole("MODERATOR");
+        when(userRepository.findByEmailIgnoreCase(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, moderator.getId()))
+                .thenReturn(Optional.of(moderatorMembership));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, memberId)).thenReturn(Optional.empty());
+
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service().removeMember(moderator.getEmail(), groupId, memberId));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(memberRepository, never()).delete(any(GroupMember.class));
+    }
+
+    @Test
+    void moderatorCannotRemoveAnotherModeratorOrTheOwner() {
+        UUID groupId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID(), "owner@example.com", "Owner");
+        User moderator = user(UUID.randomUUID(), "moderator@example.com", "Moderator");
+        User otherModerator = user(UUID.randomUUID(), "other@example.com", "Other Moderator");
+        Group group = new Group();
+        group.setId(groupId);
+        group.setOwner(owner);
+        GroupMember moderatorMembership = new GroupMember();
+        moderatorMembership.setRole("MODERATOR");
+        GroupMember otherModeratorMembership = new GroupMember();
+        otherModeratorMembership.setUser(otherModerator);
+        otherModeratorMembership.setRole("MODERATOR");
+        GroupMember ownerMembership = new GroupMember();
+        ownerMembership.setUser(owner);
+        ownerMembership.setRole("OWNER");
+        when(userRepository.findByEmailIgnoreCase(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, moderator.getId()))
+                .thenReturn(Optional.of(moderatorMembership));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, otherModerator.getId()))
+                .thenReturn(Optional.of(otherModeratorMembership));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, owner.getId()))
+                .thenReturn(Optional.of(ownerMembership));
+
+        var moderatorException = assertThrows(ResponseStatusException.class,
+                () -> service().removeMember(moderator.getEmail(), groupId, otherModerator.getId()));
+        var ownerException = assertThrows(ResponseStatusException.class,
+                () -> service().removeMember(moderator.getEmail(), groupId, owner.getId()));
+
+        assertEquals(HttpStatus.FORBIDDEN, moderatorException.getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, ownerException.getStatusCode());
+        verify(memberRepository, never()).delete(any(GroupMember.class));
+    }
+
+    @Test
+    void ownerCanRemoveModeratorButCannotRemoveThemselves() {
+        UUID groupId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID(), "owner@example.com", "Owner");
+        User moderator = user(UUID.randomUUID(), "moderator@example.com", "Moderator");
+        Group group = new Group();
+        group.setId(groupId);
+        group.setOwner(owner);
+        GroupMember moderatorMembership = new GroupMember();
+        moderatorMembership.setUser(moderator);
+        moderatorMembership.setRole("MODERATOR");
+        GroupMember ownerMembership = new GroupMember();
+        ownerMembership.setUser(owner);
+        ownerMembership.setRole("OWNER");
+        when(userRepository.findByEmailIgnoreCase(owner.getEmail())).thenReturn(Optional.of(owner));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, moderator.getId()))
+                .thenReturn(Optional.of(moderatorMembership));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, owner.getId()))
+                .thenReturn(Optional.of(ownerMembership));
+
+        service().removeMember(owner.getEmail(), groupId, moderator.getId());
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service().removeMember(owner.getEmail(), groupId, owner.getId()));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(memberRepository).delete(moderatorMembership);
+        verify(memberRepository, never()).delete(ownerMembership);
+    }
+
+    @Test
+    void ownerCanChangeMemberRole() {
+        UUID groupId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID(), "owner@example.com", "Owner");
+        User memberUser = user(UUID.randomUUID(), "member@example.com", "Member");
+        Group group = new Group();
+        group.setId(groupId);
+        group.setOwner(owner);
+        GroupMember member = new GroupMember();
+        member.setUser(memberUser);
+        member.setRole("MEMBER");
+        when(userRepository.findByEmailIgnoreCase(owner.getEmail())).thenReturn(Optional.of(owner));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+        when(memberRepository.findById_GroupIdAndId_UserId(groupId, memberUser.getId()))
+                .thenReturn(Optional.of(member));
+
+        service().updateMemberRole(owner.getEmail(), groupId, memberUser.getId(), "MODERATOR");
+
+        assertEquals("MODERATOR", member.getRole());
+    }
+
+    @Test
+    void moderatorCannotChangeMemberRole() {
+        UUID groupId = UUID.randomUUID();
+        User owner = user(UUID.randomUUID(), "owner@example.com", "Owner");
+        User moderator = user(UUID.randomUUID(), "moderator@example.com", "Moderator");
+        Group group = new Group();
+        group.setId(groupId);
+        group.setOwner(owner);
+        when(userRepository.findByEmailIgnoreCase(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service().updateMemberRole(moderator.getEmail(), groupId, UUID.randomUUID(), "MODERATOR"));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verify(memberRepository, never()).findById_GroupIdAndId_UserId(eq(groupId), any());
+    }
+
+    @Test
     void nonModeratorCannotListHiddenPosts() {
         UUID groupId = UUID.randomUUID();
         User member = user(UUID.randomUUID(), "member@example.com", "Member");

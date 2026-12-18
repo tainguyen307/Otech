@@ -345,6 +345,8 @@ export default function GroupsScreen({
   const [hiddenPosts, setHiddenPosts] = useState([]);
   const [moderationTab, setModerationTab] = useState("PENDING");
   const [joinRequests, setJoinRequests] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [memberActionId, setMemberActionId] = useState("");
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [categoryId, setCategoryId] = useState(initialCategoryId);
@@ -489,6 +491,7 @@ export default function GroupsScreen({
       setError("");
       setSelectedGroup(null);
       setModerationTab("PENDING");
+      setMembers([]);
       try {
         const response = await apiFetch(
           `/groups/${encodeURIComponent(groupId)}`,
@@ -506,6 +509,7 @@ export default function GroupsScreen({
           setRejectedPosts([]);
           setHiddenPosts([]);
           setJoinRequests([]);
+          setMembers([]);
           return;
         }
         const postResponse = await apiFetch(
@@ -516,7 +520,13 @@ export default function GroupsScreen({
           await readResponse(postResponse, "Unable to load group posts."),
         );
         if (moderator) {
-          const [pendingResponse, rejectedResponse, hiddenResponse, requestResponse] =
+          const [
+            pendingResponse,
+            rejectedResponse,
+            hiddenResponse,
+            requestResponse,
+            membersResponse,
+          ] =
             await Promise.all([
               apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/pending`, {
                 signal: controller.signal,
@@ -528,6 +538,9 @@ export default function GroupsScreen({
                 signal: controller.signal,
               }),
               apiFetch(`/groups/${encodeURIComponent(groupId)}/join-requests`, {
+                signal: controller.signal,
+              }),
+              apiFetch(`/groups/${encodeURIComponent(groupId)}/members`, {
                 signal: controller.signal,
               }),
             ]);
@@ -552,11 +565,15 @@ export default function GroupsScreen({
               "Unable to load join requests.",
             ),
           );
+          setMembers(
+            await readResponse(membersResponse, "Unable to load group members."),
+          );
         } else {
           setPendingPosts([]);
           setRejectedPosts([]);
           setHiddenPosts([]);
           setJoinRequests([]);
+          setMembers([]);
         }
       } catch (requestError) {
         if (requestError.name !== "AbortError")
@@ -688,6 +705,44 @@ export default function GroupsScreen({
       refresh();
     } catch (requestError) {
       setError(requestError.message || "Unable to process the join request.");
+    }
+  }
+
+  async function updateMemberRole(memberId, role) {
+    setError("");
+    setMemberActionId(memberId);
+    try {
+      await readResponse(
+        await apiFetch(`/groups/${groupId}/members/${memberId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ role }),
+        }),
+        "Unable to update the member role.",
+      );
+      refresh();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update the member role.");
+    } finally {
+      setMemberActionId("");
+    }
+  }
+
+  async function removeMember(member) {
+    if (!window.confirm(`Remove ${member.fullName} from this group?`)) return;
+    setError("");
+    setMemberActionId(member.userId);
+    try {
+      await readResponse(
+        await apiFetch(`/groups/${groupId}/members/${member.userId}`, {
+          method: "DELETE",
+        }),
+        "Unable to remove the group member.",
+      );
+      refresh();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to remove the group member.");
+    } finally {
+      setMemberActionId("");
     }
   }
 
@@ -1283,6 +1338,103 @@ export default function GroupsScreen({
               </p>
             ) : (
               <>
+              {canModerate && (
+                <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="font-bold text-slate-900 dark:text-white">
+                      Manage members
+                    </h2>
+                    <span className="text-sm text-slate-500 dark:text-slate-400">
+                      {members.length} members
+                    </span>
+                  </div>
+                  {members.length ? (
+                    <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {members.map((member) => {
+                        const isOwner = member.role === "OWNER";
+                        const canChangeRole =
+                          selectedGroup.viewerRole === "OWNER" && !isOwner;
+                        const canRemove =
+                          !isOwner &&
+                          (selectedGroup.viewerRole === "OWNER" ||
+                            member.role === "MEMBER");
+                        return (
+                          <li
+                            key={member.userId}
+                            className="flex flex-wrap items-center justify-between gap-3 py-3"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              {member.avatarUrl ? (
+                                <img
+                                  src={member.avatarUrl}
+                                  alt=""
+                                  className="h-10 w-10 rounded-full object-cover"
+                                />
+                              ) : (
+                                <span
+                                  aria-hidden="true"
+                                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                >
+                                  {member.fullName?.charAt(0) || "?"}
+                                </span>
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                  {member.fullName}
+                                </p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  {member.role === "OWNER"
+                                    ? "Owner"
+                                    : member.role === "MODERATOR"
+                                      ? "Moderator"
+                                      : "Member"}
+                                </p>
+                              </div>
+                            </div>
+                            {(canChangeRole || canRemove) && (
+                              <div className="flex flex-wrap gap-2">
+                                {canChangeRole && (
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(memberActionId)}
+                                    onClick={() =>
+                                      updateMemberRole(
+                                        member.userId,
+                                        member.role === "MODERATOR"
+                                          ? "MEMBER"
+                                          : "MODERATOR",
+                                      )
+                                    }
+                                    className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200"
+                                  >
+                                    {member.role === "MODERATOR"
+                                      ? "Demote"
+                                      : "Make moderator"}
+                                  </button>
+                                )}
+                                {canRemove && (
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(memberActionId)}
+                                    onClick={() => removeMember(member)}
+                                    className="min-h-9 rounded-lg border border-rose-200 px-3 text-xs font-bold text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="py-2 text-sm text-slate-500 dark:text-slate-400">
+                      No members found.
+                    </p>
+                  )}
+                </section>
+              )}
                 {canModerate && joinRequests.length > 0 && (
                   <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/20">
                     <h2 className="font-bold text-slate-900 dark:text-white">

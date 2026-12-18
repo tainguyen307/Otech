@@ -52,6 +52,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(authorize -> authorize
 				.requestMatchers("/", "/error", "/api/auth/**", "/ws", "/ws/**", "/actuator/health/**").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/groups/mine", "/api/groups/joined", "/api/groups/*/join-requests",
+						"/api/groups/*/members",
 						"/api/groups/*/posts/pending", "/api/groups/*/posts/rejected",
 						"/api/groups/*/posts/hidden").authenticated()
 				.requestMatchers(HttpMethod.GET, "/api/products/*/review-eligibility").authenticated()
