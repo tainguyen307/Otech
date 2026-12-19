@@ -25,6 +25,7 @@ export default function PublicProfileScreen({
   onAuth,
   onMessage,
   onOpenProfile,
+  onOpenGroup,
 }) {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
@@ -241,6 +242,7 @@ export default function PublicProfileScreen({
                       post={post}
                       user={currentUser}
                       onOpenProfile={onOpenProfile}
+                      onOpenGroup={onOpenGroup}
                       readOnly
                       showEngagement={false}
                     />

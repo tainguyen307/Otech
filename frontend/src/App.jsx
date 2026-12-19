@@ -261,6 +261,7 @@ function App() {
           }
           onAuth={requireAuth}
           onOpenProfile={handleOpenProfile}
+          onOpenGroup={(id) => navigateTo(`/groups/${encodeURIComponent(id)}`)}
           onMessage={handleStartDirectConversation}
           onBrowseCategory={(id) =>
             navigateTo(`/marketplace?categoryId=${encodeURIComponent(id)}`)
@@ -278,6 +279,7 @@ function App() {
           key={searchQuery}
           query={searchQuery}
           onOpenProfile={handleOpenProfile}
+          onOpenGroup={(id) => navigateTo(`/groups/${encodeURIComponent(id)}`)}
           user={user}
         />
       )}
@@ -344,6 +346,7 @@ function App() {
           onAuth={requireAuth}
           onMessage={handleStartDirectConversation}
           onOpenProfile={handleOpenProfile}
+          onOpenGroup={(id) => navigateTo(`/groups/${encodeURIComponent(id)}`)}
         />
       )}
       {activeNav === "Profile" && !profileUserId && user && (

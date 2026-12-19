@@ -16,6 +16,7 @@ export default function HomeScreen({
   onSave,
   onAuth,
   onOpenProfile,
+  onOpenGroup,
   onMessage,
   onBrowseCategory,
   onBrowseGroupCategory,
@@ -450,6 +451,7 @@ export default function HomeScreen({
                   onDelete={() => deletePost(post)}
                   onAuth={onAuth}
                   onOpenProfile={onOpenProfile}
+                  onOpenGroup={onOpenGroup}
                   onMessage={onMessage}
                   onCommentCountChange={(comments) =>
                     updateCommentCount(post.id, comments)

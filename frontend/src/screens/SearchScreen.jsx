@@ -4,7 +4,7 @@ import Avatar from "../components/Avatar";
 import PostCard from "../components/PostCard";
 import { apiErrorMessage, apiFetch } from "../lib/api";
 
-export default function SearchScreen({ query = "", onOpenProfile }) {
+export default function SearchScreen({ query = "", onOpenProfile, onOpenGroup }) {
   const [results, setResults] = useState({ users: [], posts: [] });
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(Boolean(query.trim()));
@@ -135,6 +135,7 @@ export default function SearchScreen({ query = "", onOpenProfile }) {
                       key={post.id}
                       post={post}
                       onOpenProfile={onOpenProfile}
+                      onOpenGroup={onOpenGroup}
                       readOnly
                       showEngagement={false}
                     />

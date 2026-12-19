@@ -149,15 +149,15 @@ public class GroupService {
     }
 
     @Transactional
-    public void deleteGroup(String email, UUID groupId) {
+    public void hideGroup(String email, UUID groupId) {
         User user = findActiveUser(email);
         Group group = findGroup(groupId);
         if (!ownerOf(group, user) && !isAdministrator(user)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the group owner can delete this group");
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Only the group owner or an admin can hide this group");
         }
-        joinRequestRepository.deleteByGroup_Id(groupId);
-        postRepository.deleteByGroup_Id(groupId);
-        groupRepository.delete(group);
+        group.setHidden(true);
+        groupRepository.save(group);
     }
 
     @Transactional
@@ -351,22 +351,13 @@ public class GroupService {
     }
 
     @Transactional
-    public void deletePost(String email, UUID groupId, UUID postId) {
-        User user = findActiveUser(email);
-        Group group = requireVisibleGroup(groupId);
-        Post post = findPost(groupId, postId);
-        if (!isPostAuthor(post, user)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot delete this group post");
-        }
-        postRepository.delete(post);
-    }
-
-    @Transactional
     public void hidePost(String email, UUID groupId, UUID postId) {
         Group group = requireVisibleGroup(groupId);
-        User moderator = findActiveUser(email);
-        requireModerator(group, moderator);
+        User user = findActiveUser(email);
         Post post = findPost(groupId, postId);
+        if (!isPostAuthor(post, user) && !isModerator(group, user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot hide this group post");
+        }
         post.setHidden(true);
         postRepository.save(post);
     }
