@@ -1,9 +1,18 @@
 import { useRef, useState } from "react";
-import { Camera, Mail, Save, ShieldCheck, UserRound } from "lucide-react";
-import { apiFetch } from "../lib/api";
+import {
+  Camera,
+  LoaderCircle,
+  Mail,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
+import { apiErrorMessage, apiFetch } from "../lib/api";
 import Avatar from "../components/Avatar";
+import PostCard from "../components/PostCard";
 
-const tabs = ["Overview", "Listings", "Saved"];
+const tabs = ["Overview", "Posts", "Listings", "Saved"];
 
 function Field({ label, name, value, onChange, type = "text", ...props }) {
   return (
@@ -36,10 +45,40 @@ export default function ProfileScreen({ user, onUpdateUser, onSignOut }) {
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [posts, setPosts] = useState([]);
+  const [postsError, setPostsError] = useState("");
+  const [isLoadingPosts, setIsLoadingPosts] = useState(false);
 
   const displayName = user.fullName || "Otech member";
   const setField = (event) =>
     setForm({ ...form, [event.target.name]: event.target.value });
+
+  async function loadPosts() {
+    if (!user.id) return;
+    setIsLoadingPosts(true);
+    setPostsError("");
+
+    try {
+      const response = await apiFetch(`/profiles/${user.id}`);
+      if (!response.ok)
+        throw new Error(
+          await apiErrorMessage(response, "Could not load your posts."),
+        );
+      const body = await response.json();
+      if (!body || !Array.isArray(body.posts))
+        throw new Error("Could not load your posts.");
+      setPosts(body.posts);
+    } catch (requestError) {
+      setPostsError(requestError.message || "Could not load your posts.");
+    } finally {
+      setIsLoadingPosts(false);
+    }
+  }
+
+  function selectTab(tab) {
+    setActiveTab(tab);
+    if (tab === "Posts") void loadPosts();
+  }
 
   async function saveProfile(event) {
     event.preventDefault();
@@ -188,7 +227,7 @@ export default function ProfileScreen({ user, onUpdateUser, onSignOut }) {
                 <button
                   key={tab}
                   type="button"
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => selectTab(tab)}
                   className={`border-b-2 px-1 py-4 text-sm font-bold transition ${activeTab === tab ? "border-[#087cf5] text-[#087cf5]" : "border-transparent text-[#8290a4] hover:text-[#172238] dark:hover:text-white"}`}
                 >
                   {tab}
@@ -284,6 +323,54 @@ export default function ProfileScreen({ user, onUpdateUser, onSignOut }) {
                   </button>
                 </form>
               </>
+            ) : activeTab === "Posts" ? (
+              <div className="mt-5 space-y-4">
+                {isLoadingPosts && (
+                  <div
+                    role="status"
+                    className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#cbd5e1] p-8 text-sm text-[#718097] dark:border-slate-700 dark:text-slate-400"
+                  >
+                    <LoaderCircle
+                      size={17}
+                      className="animate-spin text-[#087cf5]"
+                    />
+                    Loading posts...
+                  </div>
+                )}
+                {postsError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"
+                  >
+                    <p>{postsError}</p>
+                    <button
+                      type="button"
+                      onClick={loadPosts}
+                      className="mt-3 inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-bold dark:bg-slate-900"
+                    >
+                      <RefreshCw size={14} /> Try again
+                    </button>
+                  </div>
+                )}
+                {!isLoadingPosts && !postsError && posts.length === 0 && (
+                  <div className="rounded-xl border border-dashed border-[#cbd5e1] bg-[#f5f7fa] p-8 text-center text-sm text-[#718097] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                    No public posts yet.
+                  </div>
+                )}
+                {!isLoadingPosts && !postsError && posts.length > 0 && (
+                  <div className="space-y-6">
+                    {posts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        user={user}
+                        readOnly
+                        showEngagement={false}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="mt-5 rounded-xl border border-dashed border-[#cbd5e1] bg-[#f5f7fa] p-8 text-center text-sm text-[#718097] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
                 <p className="font-bold text-[#526177] dark:text-slate-200">
