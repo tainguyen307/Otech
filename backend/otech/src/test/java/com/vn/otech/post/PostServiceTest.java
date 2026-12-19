@@ -116,6 +116,33 @@ class PostServiceTest {
     }
 
     @Test
+    void listPostsByAuthorUsesOnlyVisibleCommunityPosts() {
+        UUID authorId = UUID.randomUUID();
+        User author = new User();
+        author.setId(authorId);
+        author.setFullName("Ada Lovelace");
+        author.setEmail("ada@example.com");
+
+        Post post = new Post();
+        post.setId(UUID.randomUUID());
+        post.setAuthor(author);
+        post.setContent("A public community post");
+        post.setCreatedAt(LocalDateTime.now().minusMinutes(1));
+        when(postRepository.findByAuthor_IdAndGroupIsNullAndHiddenFalseOrderByCreatedAtDesc(authorId))
+                .thenReturn(List.of(post));
+        stubResponseRepositories();
+
+        List<PostResponse> result = postService.listPostsByAuthor(authorId);
+
+        assertEquals(1, result.size());
+        assertEquals(authorId, result.getFirst().authorId());
+        assertEquals("A public community post", result.getFirst().content());
+        verify(postRepository)
+                .findByAuthor_IdAndGroupIsNullAndHiddenFalseOrderByCreatedAtDesc(authorId);
+        verify(postRepository, never()).findByGroupIsNullAndHiddenFalseOrderByCreatedAtDesc();
+    }
+
+    @Test
     void listPostsUsesDefaultsForPostWithoutAuthorAndMetadata() {
         Post post = new Post();
         post.setContent(null);
