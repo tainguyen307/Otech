@@ -19,6 +19,7 @@ import com.vn.otech.management.repository.GroupManagementRepository;
 import com.vn.otech.management.repository.ReportManagementRepository;
 import com.vn.otech.market.repository.ProductRepository;
 import com.vn.otech.post.repository.PostRepository;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -78,6 +79,151 @@ class ManagementServiceTest {
         verify(userRepository).save(managerCaptor.capture());
         assertTrue(managerCaptor.getValue().isEmailVerified());
         assertEquals("encoded-password", managerCaptor.getValue().getPasswordHash());
+    }
+
+    @Test
+    void adminCanPromoteUserToAdminWithoutChangingAccountCreationTime() {
+        User actor = user(RoleName.ADMIN);
+        actor.setCreatedAt(LocalDateTime.of(2024, 1, 1, 0, 0));
+        User target = user(RoleName.USER);
+        LocalDateTime createdAt = LocalDateTime.of(2025, 1, 1, 0, 0);
+        target.setCreatedAt(createdAt);
+        Role adminRole = role(RoleName.ADMIN);
+        UUID userId = target.getId();
+        when(roleRepository.findByNameForUpdate(RoleName.ADMIN)).thenReturn(Optional.of(adminRole));
+        when(userRepository.findByEmailIgnoreCase(actor.getEmail())).thenReturn(Optional.of(actor));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(target));
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = managementService.changeUserRole(userId, RoleName.ADMIN, actor.getEmail());
+
+        assertEquals(RoleName.ADMIN, result.role());
+        assertEquals(createdAt, target.getCreatedAt());
+        verify(userRepository).save(target);
+    }
+
+    @Test
+    void adminCanPromoteManagerToAdmin() {
+        User actor = user(RoleName.ADMIN);
+        actor.setCreatedAt(LocalDateTime.of(2024, 1, 1, 0, 0));
+        User target = user(RoleName.MANAGER);
+        target.setCreatedAt(LocalDateTime.of(2025, 1, 1, 0, 0));
+        Role adminRole = role(RoleName.ADMIN);
+        UUID userId = target.getId();
+        when(roleRepository.findByNameForUpdate(RoleName.ADMIN)).thenReturn(Optional.of(adminRole));
+        when(userRepository.findByEmailIgnoreCase(actor.getEmail())).thenReturn(Optional.of(actor));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(target));
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = managementService.changeUserRole(userId, RoleName.ADMIN, actor.getEmail());
+
+        assertEquals(RoleName.ADMIN, result.role());
+        verify(userRepository).save(target);
+    }
+
+    @Test
+    void managerCannotChangeAnotherUsersRole() {
+        User actor = user(RoleName.MANAGER);
+        when(roleRepository.findByNameForUpdate(RoleName.ADMIN)).thenReturn(Optional.of(role(RoleName.ADMIN)));
+        when(userRepository.findByEmailIgnoreCase(actor.getEmail())).thenReturn(Optional.of(actor));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> managementService.changeUserRole(UUID.randomUUID(), RoleName.ADMIN, actor.getEmail()));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void earlierAdminCanRevokeLaterAdminsRole() {
+        User actor = user(RoleName.ADMIN);
+        actor.setCreatedAt(LocalDateTime.of(2025, 1, 1, 0, 0));
+        User target = user(RoleName.ADMIN);
+        target.setCreatedAt(LocalDateTime.of(2025, 1, 2, 0, 0));
+        Role adminRole = role(RoleName.ADMIN);
+        Role userRole = role(RoleName.USER);
+        UUID userId = target.getId();
+        when(roleRepository.findByNameForUpdate(RoleName.ADMIN)).thenReturn(Optional.of(adminRole));
+        when(roleRepository.findByName(RoleName.USER)).thenReturn(Optional.of(userRole));
+        when(userRepository.findByEmailIgnoreCase(actor.getEmail())).thenReturn(Optional.of(actor));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(target));
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = managementService.changeUserRole(userId, RoleName.USER, actor.getEmail());
+
+        assertEquals(RoleName.USER, result.role());
+        verify(userRepository).save(target);
+    }
+
+    @Test
+    void laterAdminCannotRevokeEarlierAdminsRole() {
+        User actor = user(RoleName.ADMIN);
+        actor.setCreatedAt(LocalDateTime.of(2025, 1, 2, 0, 0));
+        User target = user(RoleName.ADMIN);
+        target.setCreatedAt(LocalDateTime.of(2025, 1, 1, 0, 0));
+        UUID userId = target.getId();
+        when(roleRepository.findByNameForUpdate(RoleName.ADMIN)).thenReturn(Optional.of(role(RoleName.ADMIN)));
+        when(userRepository.findByEmailIgnoreCase(actor.getEmail())).thenReturn(Optional.of(actor));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(target));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> managementService.changeUserRole(userId, RoleName.USER, actor.getEmail()));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void adminCannotManageAnotherAdminWithTheSameAccountCreationTime() {
+        LocalDateTime createdAt = LocalDateTime.of(2025, 1, 1, 0, 0);
+        User actor = user(RoleName.ADMIN);
+        actor.setCreatedAt(createdAt);
+        User target = user(RoleName.ADMIN);
+        target.setCreatedAt(createdAt);
+        UUID userId = target.getId();
+        when(roleRepository.findByNameForUpdate(RoleName.ADMIN)).thenReturn(Optional.of(role(RoleName.ADMIN)));
+        when(userRepository.findByEmailIgnoreCase(actor.getEmail())).thenReturn(Optional.of(actor));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(target));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> managementService.changeUserRole(userId, RoleName.USER, actor.getEmail()));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void adminCanRevokeTheirOwnRoleWhenAnotherActiveAdminExists() {
+        User actor = user(RoleName.ADMIN);
+        Role userRole = role(RoleName.USER);
+        UUID userId = actor.getId();
+        when(roleRepository.findByNameForUpdate(RoleName.ADMIN)).thenReturn(Optional.of(role(RoleName.ADMIN)));
+        when(roleRepository.findByName(RoleName.USER)).thenReturn(Optional.of(userRole));
+        when(userRepository.findByEmailIgnoreCase(actor.getEmail())).thenReturn(Optional.of(actor));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(actor));
+        when(userRepository.countByRole_NameAndStatus(RoleName.ADMIN, AccountStatus.ACTIVE)).thenReturn(2L);
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = managementService.changeUserRole(userId, RoleName.USER, actor.getEmail());
+
+        assertEquals(RoleName.USER, result.role());
+        verify(userRepository).save(actor);
+    }
+
+    @Test
+    void lastActiveAdminCannotRevokeTheirOwnRole() {
+        User actor = user(RoleName.ADMIN);
+        UUID userId = actor.getId();
+        when(roleRepository.findByNameForUpdate(RoleName.ADMIN)).thenReturn(Optional.of(role(RoleName.ADMIN)));
+        when(userRepository.findByEmailIgnoreCase(actor.getEmail())).thenReturn(Optional.of(actor));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(actor));
+        when(userRepository.countByRole_NameAndStatus(RoleName.ADMIN, AccountStatus.ACTIVE)).thenReturn(1L);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> managementService.changeUserRole(userId, RoleName.USER, actor.getEmail()));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
@@ -182,8 +328,7 @@ class ManagementServiceTest {
     }
 
     private User user(RoleName roleName) {
-        Role role = new Role();
-        role.setName(roleName);
+        Role role = role(roleName);
         User user = new User();
         user.setId(UUID.randomUUID());
         user.setFullName("Test account");
@@ -191,5 +336,11 @@ class ManagementServiceTest {
         user.setRole(role);
         user.setStatus(AccountStatus.ACTIVE);
         return user;
+    }
+
+    private Role role(RoleName roleName) {
+        Role role = new Role();
+        role.setName(roleName);
+        return role;
     }
 }

@@ -1,6 +1,7 @@
 package com.vn.otech.management.controller;
 
 import com.vn.otech.entity.RoleName;
+import com.vn.otech.entity.AccountStatus;
 import com.vn.otech.billing.dto.BillingPackageRequest;
 import com.vn.otech.billing.dto.BillingPackageResponse;
 import com.vn.otech.billing.dto.BillingSettingRequest;
@@ -9,8 +10,12 @@ import com.vn.otech.management.dto.AccountStatusRequest;
 import com.vn.otech.management.dto.ChangeUserRoleRequest;
 import com.vn.otech.management.dto.CreateManagerRequest;
 import com.vn.otech.management.dto.ManagedUserResponse;
+import com.vn.otech.management.dto.ManagementPage;
 import com.vn.otech.management.service.ManagementService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.UUID;
 import java.util.List;
@@ -26,8 +31,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.validation.annotation.Validated;
 
 @RestController
+@Validated
 @RequestMapping("/api/admin")
 public class AdminController {
     private final ManagementService managementService;
@@ -36,6 +44,15 @@ public class AdminController {
     public AdminController(ManagementService managementService, BillingService billingService) {
         this.managementService = managementService;
         this.billingService = billingService;
+    }
+
+    @GetMapping("/users")
+    public ManagementPage<ManagedUserResponse> administrators(
+            @RequestParam(required = false) @Size(max = 120) String search,
+            @RequestParam(required = false) AccountStatus status,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return managementService.listUsers(search, RoleName.ADMIN, status, page, size);
     }
 
     @PostMapping("/managers")

@@ -306,20 +306,41 @@ public class ManagementService {
     @Transactional
     public ManagedUserResponse changeUserRole(
             UUID userId, RoleName roleName, String actorEmail) {
-        requireAdmin(actorEmail);
-        if (roleName != RoleName.USER && roleName != RoleName.MANAGER) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Admin roles cannot be assigned here");
+        if (roleName == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Role is required");
         }
+        Role adminRole = roleRepository.findByNameForUpdate(RoleName.ADMIN)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.INTERNAL_SERVER_ERROR, "ADMIN role is missing"));
         User actor = findActor(actorEmail);
+        requireRole(actor, RoleName.ADMIN);
         User user = findUser(userId);
-        if (user.getRole().getName() == RoleName.ADMIN) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin accounts cannot be changed here");
-        }
         if (user.getStatus() == AccountStatus.DELETED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Deleted accounts cannot change roles");
         }
-        preventSelfManagement(actor, user);
-        Role role = roleRepository.findByName(roleName)
+
+        RoleName currentRole = user.getRole().getName();
+        if (currentRole == roleName) {
+            return toUserResponse(user);
+        }
+        if (currentRole == RoleName.ADMIN) {
+            if (actor.getId().equals(user.getId())) {
+                if (user.getStatus() == AccountStatus.ACTIVE
+                        && userRepository.countByRole_NameAndStatus(RoleName.ADMIN, AccountStatus.ACTIVE) <= 1) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT, "The last active admin cannot revoke their own admin role");
+                }
+            } else if (actor.getCreatedAt() == null
+                    || user.getCreatedAt() == null
+                    || !actor.getCreatedAt().isBefore(user.getCreatedAt())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Only an admin with an earlier account creation date can manage this admin");
+            }
+        }
+
+        Role role = roleName == RoleName.ADMIN
+                ? adminRole
+                : roleRepository.findByName(roleName)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.INTERNAL_SERVER_ERROR, "Requested role is missing"));
         user.setRole(role);

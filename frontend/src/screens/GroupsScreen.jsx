@@ -255,6 +255,7 @@ function GroupModerationPost({
   user,
   onAuth,
   onOpenProfile,
+  currentGroupId,
   onReview,
   onHide,
   onRestore,
@@ -266,6 +267,7 @@ function GroupModerationPost({
       user={user}
       onAuth={onAuth}
       onOpenProfile={onOpenProfile}
+      currentGroupId={currentGroupId}
       readOnly
       showReport={false}
       showEngagement={false}
@@ -647,22 +649,22 @@ export default function GroupsScreen({
     }
   }
 
-  async function deleteGroup() {
+  async function hideGroup() {
     if (
       !selectedGroup ||
       !window.confirm(
-        "Delete this group and all of its posts and join requests?",
+        `Hide ${selectedGroup.name}? Its posts and members will be preserved. A Manager or Admin can restore the group.`,
       )
     )
       return;
     try {
       await readResponse(
         await apiFetch(`/groups/${selectedGroup.id}`, { method: "DELETE" }),
-        "Unable to delete the group.",
+        "Unable to hide the group.",
       );
       onBack();
     } catch (requestError) {
-      setError(requestError.message || "Unable to delete the group.");
+      setError(requestError.message || "Unable to hide the group.");
     }
   }
 
@@ -760,20 +762,6 @@ export default function GroupsScreen({
       refresh();
     } finally {
       setIsSavingPost(false);
-    }
-  }
-
-  async function deletePost(postId) {
-    try {
-      await readResponse(
-        await apiFetch(`/groups/${groupId}/posts/${postId}`, {
-          method: "DELETE",
-        }),
-        "Unable to delete the post.",
-      );
-      refresh();
-    } catch (requestError) {
-      setError(requestError.message || "Unable to delete the post.");
     }
   }
 
@@ -1185,6 +1173,7 @@ export default function GroupsScreen({
                         onAuth={onAuth}
                         user={user}
                         onOpenProfile={onOpenProfile}
+                        onOpenGroup={onOpenGroup}
                         onMessage={onMessage}
                         onCommentCountChange={(comments) =>
                           updateCommentCount(post.id, comments)
@@ -1192,15 +1181,6 @@ export default function GroupsScreen({
                         readOnly
                         showReport
                         showEngagement
-                        headerActions={
-                          <button
-                            type="button"
-                            onClick={() => onOpenGroup(post.groupId)}
-                            className="text-xs font-bold text-blue-600"
-                          >
-                            View group
-                          </button>
-                        }
                       />
                     ))}
                   </div>
@@ -1279,10 +1259,10 @@ export default function GroupsScreen({
                         </button>
                         <button
                           type="button"
-                          onClick={deleteGroup}
+                          onClick={hideGroup}
                           className="min-h-10 rounded-xl border border-rose-200 px-4 text-sm font-bold text-rose-700 dark:border-rose-900 dark:text-rose-300"
                         >
-                          Delete group
+                          Hide group
                         </button>
                       </>
                     )}
@@ -1509,6 +1489,7 @@ export default function GroupsScreen({
                             user={user}
                             onAuth={onAuth}
                             onOpenProfile={onOpenProfile}
+                            currentGroupId={groupId}
                             onReview={reviewPost}
                             onHide={hidePost}
                             onRestore={restorePost}
@@ -1540,6 +1521,7 @@ export default function GroupsScreen({
                       onAuth={onAuth}
                       user={user}
                       onOpenProfile={onOpenProfile}
+                      currentGroupId={groupId}
                       onMessage={onMessage}
                       onCommentCountChange={(comments) =>
                         updateCommentCount(post.id, comments)
@@ -1572,16 +1554,7 @@ export default function GroupsScreen({
                               Edit
                             </button>
                           )}
-                          {post.authorId === user?.id && (
-                            <button
-                              type="button"
-                              onClick={() => deletePost(post.id)}
-                              className="text-xs font-bold text-rose-600"
-                            >
-                              Delete
-                            </button>
-                          )}
-                          {canModerate && (
+                          {(post.authorId === user?.id || canModerate) && (
                             <button
                               type="button"
                               onClick={() => hidePost(post.id)}

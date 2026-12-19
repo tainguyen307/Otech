@@ -130,6 +130,25 @@ class PostServiceTest {
         assertEquals("Recently", response.time());
         assertEquals("", response.avatar());
         assertEquals(null, response.content());
+        assertEquals("Community post", response.tag());
+    }
+
+    @Test
+    void postResponseUsesTheGroupNameAsItsTag() {
+        UUID groupId = UUID.randomUUID();
+        Group group = new Group();
+        group.setId(groupId);
+        group.setName("Local books");
+        Post post = new Post();
+        post.setId(UUID.randomUUID());
+        post.setGroup(group);
+        post.setContent("A group post");
+        stubResponseRepositories();
+
+        PostResponse response = postService.toPostResponse(post, null);
+
+        assertEquals(groupId, response.groupId());
+        assertEquals("Local books", response.tag());
     }
 
     @Test

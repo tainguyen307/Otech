@@ -336,7 +336,7 @@ public class PostService {
                 avatarUrl,
                 imageUrls,
                 post.getContent(),
-                "Community post",//tag
+                post.getGroup() == null ? "Community post" : post.getGroup().getName(),
                 post.getStatus(),
                 likes.getOrDefault(post.getId(), 0L),
                 comments.getOrDefault(post.getId(), 0L),
