@@ -156,8 +156,9 @@ export default function PostCard({
             {post.price}
           </strong>
         </div>
-        {showTag && post.tag && (
-          post.groupId && onOpenGroup ? (
+        {showTag &&
+          post.tag &&
+          (post.groupId && onOpenGroup ? (
             <button
               type="button"
               onClick={() => onOpenGroup(post.groupId)}
@@ -169,8 +170,7 @@ export default function PostCard({
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f7ee] px-2.5 py-1 text-[11px] font-bold text-[#22804a]">
               <Package size={13} /> {post.tag}
             </span>
-          )
-        )}
+          ))}
         {showEngagement && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#edf0f4] pt-4">
             <div className="flex flex-wrap gap-1">
