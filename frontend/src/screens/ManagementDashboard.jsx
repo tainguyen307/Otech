@@ -800,7 +800,11 @@ function ManagementDashboard({ user }) {
           </td>
         </tr>
       ));
-    if (activeTab === "users" || activeTab === "managers" || activeTab === "admins")
+    if (
+      activeTab === "users" ||
+      activeTab === "managers" ||
+      activeTab === "admins"
+    )
       return rows.map((item) => (
         <tr key={item.id}>
           <td className="font-semibold">{item.fullName}</td>
@@ -1110,7 +1114,11 @@ function ManagementDashboard({ user }) {
             </ActionButton>
           </article>
         );
-      if (activeTab === "users" || activeTab === "managers" || activeTab === "admins")
+      if (
+        activeTab === "users" ||
+        activeTab === "managers" ||
+        activeTab === "admins"
+      )
         return (
           <article
             key={item.id}

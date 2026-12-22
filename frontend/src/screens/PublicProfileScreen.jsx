@@ -147,7 +147,11 @@ export default function PublicProfileScreen({
               <div className="px-6 sm:px-8">
                 <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
                   <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-[#eaf3ff] text-[#087cf5] shadow-md dark:border-slate-900 dark:bg-slate-800">
-                    <Avatar src={profile.avatarUrl} name={profile.fullName} className="h-full w-full" />
+                    <Avatar
+                      src={profile.avatarUrl}
+                      name={profile.fullName}
+                      className="h-full w-full"
+                    />
                   </div>
                   {!isOwnProfile && (
                     <div className="mb-1 flex flex-wrap gap-2">
