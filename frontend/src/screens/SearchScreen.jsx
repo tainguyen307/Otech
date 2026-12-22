@@ -4,7 +4,11 @@ import Avatar from "../components/Avatar";
 import PostCard from "../components/PostCard";
 import { apiErrorMessage, apiFetch } from "../lib/api";
 
-export default function SearchScreen({ query = "", onOpenProfile, onOpenGroup }) {
+export default function SearchScreen({
+  query = "",
+  onOpenProfile,
+  onOpenGroup,
+}) {
   const [results, setResults] = useState({ users: [], posts: [] });
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(Boolean(query.trim()));
@@ -42,7 +46,9 @@ export default function SearchScreen({ query = "", onOpenProfile, onOpenGroup })
   }, [query]);
 
   const hasQuery = Boolean(query.trim());
-  const resultCount = hasQuery ? results.users.length + results.posts.length : 0;
+  const resultCount = hasQuery
+    ? results.users.length + results.posts.length
+    : 0;
 
   return (
     <main className="px-5 pb-28 pt-7 lg:ml-62 lg:px-10 lg:pb-10">
@@ -54,7 +60,10 @@ export default function SearchScreen({ query = "", onOpenProfile, onOpenGroup })
           Search
         </h1>
         <p className="mt-2 text-sm text-[#718097] dark:text-slate-400">
-          Results for <strong className="text-[#34445d] dark:text-slate-200">{query}</strong>
+          Results for{" "}
+          <strong className="text-[#34445d] dark:text-slate-200">
+            {query}
+          </strong>
         </p>
 
         {hasQuery && isLoading && (

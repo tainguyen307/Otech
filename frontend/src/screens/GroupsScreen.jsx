@@ -528,24 +528,23 @@ export default function GroupsScreen({
             hiddenResponse,
             requestResponse,
             membersResponse,
-          ] =
-            await Promise.all([
-              apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/pending`, {
-                signal: controller.signal,
-              }),
-              apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/rejected`, {
-                signal: controller.signal,
-              }),
-              apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/hidden`, {
-                signal: controller.signal,
-              }),
-              apiFetch(`/groups/${encodeURIComponent(groupId)}/join-requests`, {
-                signal: controller.signal,
-              }),
-              apiFetch(`/groups/${encodeURIComponent(groupId)}/members`, {
-                signal: controller.signal,
-              }),
-            ]);
+          ] = await Promise.all([
+            apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/pending`, {
+              signal: controller.signal,
+            }),
+            apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/rejected`, {
+              signal: controller.signal,
+            }),
+            apiFetch(`/groups/${encodeURIComponent(groupId)}/posts/hidden`, {
+              signal: controller.signal,
+            }),
+            apiFetch(`/groups/${encodeURIComponent(groupId)}/join-requests`, {
+              signal: controller.signal,
+            }),
+            apiFetch(`/groups/${encodeURIComponent(groupId)}/members`, {
+              signal: controller.signal,
+            }),
+          ]);
           setPendingPosts(
             await readResponse(
               pendingResponse,
@@ -568,7 +567,10 @@ export default function GroupsScreen({
             ),
           );
           setMembers(
-            await readResponse(membersResponse, "Unable to load group members."),
+            await readResponse(
+              membersResponse,
+              "Unable to load group members.",
+            ),
           );
         } else {
           setPendingPosts([]);
@@ -902,9 +904,21 @@ export default function GroupsScreen({
     />
   );
   const moderationTabs = [
-    { key: "PENDING", label: `Pending (${pendingPosts.length})`, posts: pendingPosts },
-    { key: "REJECTED", label: `Rejected (${rejectedPosts.length})`, posts: rejectedPosts },
-    { key: "HIDDEN", label: `Hidden (${hiddenPosts.length})`, posts: hiddenPosts },
+    {
+      key: "PENDING",
+      label: `Pending (${pendingPosts.length})`,
+      posts: pendingPosts,
+    },
+    {
+      key: "REJECTED",
+      label: `Rejected (${rejectedPosts.length})`,
+      posts: rejectedPosts,
+    },
+    {
+      key: "HIDDEN",
+      label: `Hidden (${hiddenPosts.length})`,
+      posts: hiddenPosts,
+    },
   ];
   const activeModerationPosts =
     moderationTabs.find((tab) => tab.key === moderationTab)?.posts || [];
@@ -1318,103 +1332,103 @@ export default function GroupsScreen({
               </p>
             ) : (
               <>
-              {canModerate && (
-                <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 className="font-bold text-slate-900 dark:text-white">
-                      Manage members
-                    </h2>
-                    <span className="text-sm text-slate-500 dark:text-slate-400">
-                      {members.length} members
-                    </span>
-                  </div>
-                  {members.length ? (
-                    <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {members.map((member) => {
-                        const isOwner = member.role === "OWNER";
-                        const canChangeRole =
-                          selectedGroup.viewerRole === "OWNER" && !isOwner;
-                        const canRemove =
-                          !isOwner &&
-                          (selectedGroup.viewerRole === "OWNER" ||
-                            member.role === "MEMBER");
-                        return (
-                          <li
-                            key={member.userId}
-                            className="flex flex-wrap items-center justify-between gap-3 py-3"
-                          >
-                            <div className="flex min-w-0 items-center gap-3">
-                              {member.avatarUrl ? (
-                                <img
-                                  src={member.avatarUrl}
-                                  alt=""
-                                  className="h-10 w-10 rounded-full object-cover"
-                                />
-                              ) : (
-                                <span
-                                  aria-hidden="true"
-                                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                                >
-                                  {member.fullName?.charAt(0) || "?"}
-                                </span>
+                {canModerate && (
+                  <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h2 className="font-bold text-slate-900 dark:text-white">
+                        Manage members
+                      </h2>
+                      <span className="text-sm text-slate-500 dark:text-slate-400">
+                        {members.length} members
+                      </span>
+                    </div>
+                    {members.length ? (
+                      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {members.map((member) => {
+                          const isOwner = member.role === "OWNER";
+                          const canChangeRole =
+                            selectedGroup.viewerRole === "OWNER" && !isOwner;
+                          const canRemove =
+                            !isOwner &&
+                            (selectedGroup.viewerRole === "OWNER" ||
+                              member.role === "MEMBER");
+                          return (
+                            <li
+                              key={member.userId}
+                              className="flex flex-wrap items-center justify-between gap-3 py-3"
+                            >
+                              <div className="flex min-w-0 items-center gap-3">
+                                {member.avatarUrl ? (
+                                  <img
+                                    src={member.avatarUrl}
+                                    alt=""
+                                    className="h-10 w-10 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <span
+                                    aria-hidden="true"
+                                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                  >
+                                    {member.fullName?.charAt(0) || "?"}
+                                  </span>
+                                )}
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                    {member.fullName}
+                                  </p>
+                                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                                    {member.role === "OWNER"
+                                      ? "Owner"
+                                      : member.role === "MODERATOR"
+                                        ? "Moderator"
+                                        : "Member"}
+                                  </p>
+                                </div>
+                              </div>
+                              {(canChangeRole || canRemove) && (
+                                <div className="flex flex-wrap gap-2">
+                                  {canChangeRole && (
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(memberActionId)}
+                                      onClick={() =>
+                                        updateMemberRole(
+                                          member.userId,
+                                          member.role === "MODERATOR"
+                                            ? "MEMBER"
+                                            : "MODERATOR",
+                                        )
+                                      }
+                                      className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200"
+                                    >
+                                      {member.role === "MODERATOR"
+                                        ? "Demote"
+                                        : "Make moderator"}
+                                    </button>
+                                  )}
+                                  {canRemove && (
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(memberActionId)}
+                                      onClick={() => removeMember(member)}
+                                      className="min-h-9 rounded-lg border border-rose-200 px-3 text-xs font-bold text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300"
+                                    >
+                                      Remove
+                                    </button>
+                                  )}
+                                </div>
                               )}
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                                  {member.fullName}
-                                </p>
-                                <p className="text-xs text-slate-500 dark:text-slate-400">
-                                  {member.role === "OWNER"
-                                    ? "Owner"
-                                    : member.role === "MODERATOR"
-                                      ? "Moderator"
-                                      : "Member"}
-                                </p>
-                              </div>
-                            </div>
-                            {(canChangeRole || canRemove) && (
-                              <div className="flex flex-wrap gap-2">
-                                {canChangeRole && (
-                                  <button
-                                    type="button"
-                                    disabled={Boolean(memberActionId)}
-                                    onClick={() =>
-                                      updateMemberRole(
-                                        member.userId,
-                                        member.role === "MODERATOR"
-                                          ? "MEMBER"
-                                          : "MODERATOR",
-                                      )
-                                    }
-                                    className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200"
-                                  >
-                                    {member.role === "MODERATOR"
-                                      ? "Demote"
-                                      : "Make moderator"}
-                                  </button>
-                                )}
-                                {canRemove && (
-                                  <button
-                                    type="button"
-                                    disabled={Boolean(memberActionId)}
-                                    onClick={() => removeMember(member)}
-                                    className="min-h-9 rounded-lg border border-rose-200 px-3 text-xs font-bold text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300"
-                                  >
-                                    Remove
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                    <p className="py-2 text-sm text-slate-500 dark:text-slate-400">
-                      No members found.
-                    </p>
-                  )}
-                </section>
-              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="py-2 text-sm text-slate-500 dark:text-slate-400">
+                        No members found.
+                      </p>
+                    )}
+                  </section>
+                )}
                 {canModerate && joinRequests.length > 0 && (
                   <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/20">
                     <h2 className="font-bold text-slate-900 dark:text-white">
