@@ -9,11 +9,11 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 @Documented
-@Constraint(validatedBy = PasswordLengthValidator.class)
+@Constraint(validatedBy = PasswordValidator.class)
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
-public @interface PasswordLength {
-    String message() default "Password must contain at least 8 characters and no more than 72 UTF-8 bytes";
+public @interface ValidPassword {
+    String message() default "Password must be at least 8 characters, no more than 72 UTF-8 bytes, and contain an uppercase letter, a lowercase letter, a digit, and a special character";
 
     Class<?>[] groups() default {};
 
