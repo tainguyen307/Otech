@@ -15,13 +15,13 @@ Otech là ứng dụng cộng đồng và mua bán hàng hóa đã qua sử dụ
 - Hạn mức một tin miễn phí mỗi ngày; gói lượt đăng trả phí và gói đẩy tin do Admin cấu hình, Manager/Admin đối soát thanh toán thủ công.
 - Chỉ đánh dấu tin đã bán sau khi người mua và người bán cùng xác nhận trong hội thoại; người mua có giao dịch hoàn tất được đánh giá sản phẩm một lần.
 - Nhắn tin theo sản phẩm hoặc trực tiếp; lưu lịch sử, cập nhật realtime và trạng thái đã đọc.
-- Khám phá nhóm theo danh mục hàng hóa; tạo, sửa, xóa nhóm; xem riêng nhóm đã sở hữu và nhóm đã tham gia; tham gia nhóm công khai hoặc gửi yêu cầu vào nhóm riêng tư.
-- Đăng bài trong nhóm, đính kèm ảnh; quản trị viên nhóm có thể bật/tắt duyệt bài, duyệt/từ chối bài viết và yêu cầu tham gia.
+- Khám phá nhóm theo danh mục hàng hóa; tạo, sửa, ẩn nhóm; xem riêng nhóm đã sở hữu và nhóm đã tham gia; tham gia nhóm công khai hoặc gửi yêu cầu vào nhóm riêng tư.
+- Xem bài viết từ nhóm công khai trong Explore; đăng bài trong nhóm, đính kèm ảnh; Owner/Moderator quản lý thành viên và duyệt bài Pending, Rejected, Hidden. Bài ẩn có thể được khôi phục.
 - Dashboard vận hành cho Manager/Admin: tìm kiếm người dùng, kiểm duyệt sản phẩm/bài viết/nhóm cộng đồng và xử lý báo cáo.
 - Admin chuyển User/Manager lên Admin; Admin có tài khoản được tạo sớm hơn có thể hạ quyền Admin tạo sau. Admin có thể tự hạ quyền nếu không phải Admin hoạt động cuối cùng.
 - Giao diện responsive, hỗ trợ chế độ sáng/tối và cài đặt PWA.
 
-Các luồng marketplace, hạn mức đăng tin, đẩy tin, xác nhận giao dịch và đánh giá sau giao dịch được triển khai qua API thật. Thanh toán hiện là chuyển khoản QR và đối soát thủ công; hệ thống không kết nối cổng thanh toán, không giữ tiền và không xử lý vận chuyển. Admin phải cấu hình QR cùng ít nhất một gói dịch vụ trước khi người dùng có thể mua. Manager/Admin chỉ duyệt sau khi kiểm tra giao dịch thực nhận, số tiền, mã chuyển khoản và bằng chứng. Bot tự động chống spam chưa được triển khai. Nhóm được lưu trong bảng `groups` và dùng API `/api/groups`. Thông báo cho người dùng thông thường chưa được kết nối đầy đủ; một số khu vực giao diện cũ còn là nội dung giữ chỗ.
+Các luồng marketplace, hạn mức đăng tin, đẩy tin, xác nhận giao dịch và đánh giá sau giao dịch được triển khai qua API thật. Thanh toán hiện là chuyển khoản QR và đối soát thủ công; hệ thống không kết nối cổng thanh toán, không giữ tiền và không xử lý vận chuyển. Admin phải cấu hình QR cùng ít nhất một gói dịch vụ trước khi người dùng có thể mua. Manager/Admin chỉ duyệt sau khi kiểm tra giao dịch thực nhận, số tiền, mã chuyển khoản và bằng chứng. Bot tự động chống spam chưa được triển khai. Nhóm được lưu trong bảng `groups` và dùng API `/api/groups`. Backend phát thông báo cho lượt theo dõi, like/bình luận bài viết, tin nhắn và một số sự kiện tham gia nhóm; không phải mọi loại sự kiện trong hệ thống đều tạo thông báo.
 
 ## Cấu trúc dự án
 
@@ -34,17 +34,17 @@ Backend tổ chức theo tính năng (`auth`, `post`, `profile`); entity, bảo 
 
 ## Kiến trúc triển khai
 
-Sơ đồ dưới đây mô tả cách các thành phần kết nối khi phát triển local và khi triển khai theo mô hình dự kiến. Repository chưa có cấu hình hạ tầng production.
+Repository có Docker image, Docker Compose và GitHub Actions để build, publish image và triển khai qua SSH khi đã cấu hình secrets. Máy chủ, database, Redis, secrets và trạng thái triển khai thực tế là tài nguyên bên ngoài repository.
 
 ```mermaid
 flowchart LR
    Browser[Trình duyệt người dùng]
-   Frontend[React/Vite<br/>Local: localhost:5173<br/>Triển khai: static host HTTPS, thư mục dist]
-   Backend[Spring Boot REST API<br/>Local: localhost:8080<br/>Production: chưa cấu hình]
-   Database[(PostgreSQL<br/>Local: localhost:5432<br/>Production: dịch vụ quản lý, dự kiến)]
-   Redis[(Redis<br/>Local: localhost:6379)]
+   Frontend[React/Vite + Nginx container<br/>Local: localhost:5173<br/>Container: port 8080]
+   Backend[Spring Boot REST API container<br/>Local: localhost:8080<br/>Container: port 8080]
+   Database[(PostgreSQL<br/>Local: localhost:5432<br/>Production: external service)]
+   Redis[(Redis<br/>Local: localhost:6379<br/>Production: external service)]
    Mail[SMTP]
-   Images[Cloudinary<br/>tùy chọn, dùng cho ảnh đại diện]
+   Images[Cloudinary<br/>tùy chọn, dùng cho ảnh đại diện và nội dung]
 
    Browser -->|Tải giao diện| Frontend
    Browser -->|REST /api, bearer JWT| Backend
@@ -52,10 +52,10 @@ flowchart LR
    Backend -->|JDBC| Database
    Backend -->|Bộ đếm rate limit đăng nhập| Redis
    Backend -->|Mã xác minh và khôi phục| Mail
-   Backend -. tải ảnh .-> Images
+   Backend -. tải ảnh đại diện và ảnh nội dung .-> Images
 ```
 
-Frontend và backend là hai tiến trình riêng. Khi triển khai, cần cấu hình URL API ở thời điểm build frontend, CORS ở backend và secret ở môi trường chạy backend. SMTP và Cloudinary là dịch vụ ngoài; chỉ cần bật khi sử dụng các luồng tương ứng.
+Ở môi trường local, frontend và backend chạy riêng. Trong Docker Compose, Nginx phục vụ frontend và proxy `/api` cùng `/ws` đến backend; PostgreSQL và Redis được cung cấp bên ngoài Compose. Khi triển khai, cần cấu hình URL API ở thời điểm build frontend, CORS ở backend và secrets ở máy chủ. SMTP và Cloudinary là dịch vụ ngoài; chỉ cần bật khi sử dụng các luồng tương ứng.
 
 ## Công nghệ
 
@@ -66,7 +66,7 @@ Frontend và backend là hai tiến trình riêng. Khi triển khai, cần cấu
 - SMTP để gửi mã xác minh và khôi phục mật khẩu
 - Cloudinary để bật tải ảnh đại diện
 
-Hibernate không tự tạo schema vì `spring.jpa.hibernate.ddl-auto=none`. Toàn bộ schema và migration database, gồm danh mục, billing, credit đăng tin, giao dịch xác nhận và đánh giá, nằm trong một file `script.sql` ở thư mục workspace. Chạy duy nhất file này bằng pgAdmin hoặc psql để thiết lập database mới hoặc nâng cấp database hiện có. Script dùng `CREATE ... IF NOT EXISTS`, `ALTER ... ADD COLUMN IF NOT EXISTS`, seed có điều kiện và các thao tác đổi tên Page sang Group theo kiểu giữ nguyên dữ liệu; không drop/truncate bảng hay xóa các bản ghi hiện có. File `migrate_monetization.sql` và `migrate_pages_to_groups.sql` chỉ còn là migration độc lập nếu cần chạy riêng, không bắt buộc khi chạy `script.sql`.
+Hibernate không tự tạo hoặc nâng cấp schema (`spring.jpa.hibernate.ddl-auto=none`, `spring.sql.init.mode=never`). Repository hiện không theo dõi một schema bootstrap đầy đủ hay lịch sử migration phiên bản có thể dùng để tạo database mới. Cần cấp một PostgreSQL database có schema tương thích trước khi chạy ứng dụng; không xem database dump là migration idempotent và không chạy dump lên database đang có dữ liệu nếu chưa đối soát, sao lưu và có quy trình migration rõ ràng.
 
 ## Cấu hình
 
@@ -84,7 +84,7 @@ Backend đọc các biến môi trường sau.
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Kết nối SMTP | Host mặc định `smtp.gmail.com`, cổng `587`; credential tùy chọn và chỉ cấu hình qua môi trường |
 | `MAIL_FROM` | Địa chỉ gửi email | Mặc định lấy từ `MAIL_USERNAME` |
 | `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS` | Xác thực SMTP và TLS | Xác thực mặc định tắt; STARTTLS mặc định bật |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Lưu ảnh đại diện, ảnh bài viết và tin sản phẩm | Mặc định trống; upload chỉ bật khi cấu hình đủ ba giá trị từ cùng một tài khoản Cloudinary |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Lưu ảnh đại diện và ảnh nội dung | Mặc định trống; upload chỉ bật khi cấu hình đủ ba giá trị từ cùng một tài khoản Cloudinary |
 | `APP_MONETIZATION_FREE_LISTINGS_PER_DAY` | Số tin miễn phí mỗi ngày | `1`; thay đổi khi có chính sách được duyệt |
 | `APP_MONETIZATION_TIME_ZONE` | Múi giờ tính hạn mức và thời hạn gói | `Asia/Ho_Chi_Minh` |
 | `RESET_TOKEN_EXPIRATION_MINUTES` | Thời hạn mã khôi phục mật khẩu | `30` |
@@ -101,14 +101,7 @@ Các kiểm thử khởi động backend dùng profile `test` với H2 trong b�
 
 ## Bắt đầu
 
-1. Cài Java 21, Node.js/npm, PostgreSQL và Redis; tạo cơ sở dữ liệu, khởi động Redis tại `localhost:6379` (hoặc cấu hình `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`), sau đó áp dụng `script.sql` được cung cấp cùng workspace:
-
-   ```powershell
-   Set-Location Otech
-   psql -h localhost -U postgres -d Otech -f ..\script.sql
-   ```
-
-   Nếu database đã có dữ liệu, sao lưu trước rồi chạy lại **duy nhất** `script.sql` trên đúng database. Các bảng, kiểu enum, cột bổ sung và index dùng điều kiện tồn tại; seed mẫu không nhân bản dữ liệu. Migration Page sang Group chỉ đổi tên bảng/cột/enum tại chỗ để ứng dụng mới tiếp tục dùng dữ liệu cũ; không xóa bảng hoặc bản ghi. Không cần chạy thêm migration SQL nào khác. Đảm bảo URL và tài khoản cơ sở dữ liệu khớp với backend.
+1. Cài Java 21, Node.js/npm, PostgreSQL và Redis. Tạo hoặc yêu cầu cấp một PostgreSQL database có schema tương thích với phiên bản ứng dụng; schema bootstrap không được theo dõi trong repository. Khởi động Redis tại `localhost:6379` hoặc cấu hình `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`. Đảm bảo URL và tài khoản database khớp với backend.
 2. Sao chép `backend/otech/.env.example` thành `backend/otech/.env` rồi đặt thông tin database và `JWT_SECRET` ngẫu nhiên riêng cho môi trường (tối thiểu 32 byte). Cấu hình `MAIL_USERNAME`/`MAIL_PASSWORD` để gửi mã xác minh/khôi phục; cấu hình đủ ba biến Cloudinary để tải ảnh. Không commit file `.env`.
 3. Khởi động backend:
 
@@ -179,7 +172,7 @@ Các endpoint dùng tiền tố `/api`.
 | `PATCH` | `/manager/billing/payment-requests/{id}` | Manager/Admin | Duyệt/từ chối sau đối soát thủ công |
 | `GET`, `POST`, `PUT` | `/admin/billing/packages` | Admin | Tạo, xem và cập nhật gói; không đổi điều khoản khi còn yêu cầu chờ xử lý |
 | `GET`, `PUT` | `/admin/billing/qr` | Admin | Xem/cấu hình QR thanh toán |
-| `GET` | `/manager/dashboard` | Manager/Admin | Thống kê User, sản phẩm, bài viết, Page, báo cáo và Manager |
+| `GET` | `/manager/dashboard` | Manager/Admin | Thống kê User, sản phẩm, bài viết, nhóm, báo cáo và Manager |
 | `GET` | `/manager/users`, `/manager/products`, `/manager/posts`, `/manager/groups`, `/manager/reports` | Manager/Admin | Danh sách quản trị có tìm kiếm/lọc; phân trang bằng `page`/`size` (tối đa 100) |
 | `PATCH` | `/manager/users/{id}/status` | Manager/Admin | Khóa/mở khóa tài khoản USER; không sửa tài khoản Manager/Admin |
 | `PATCH` | `/manager/products/{id}/visibility`, `/manager/posts/{id}/visibility`, `/manager/groups/{id}/visibility` | Manager/Admin | Ẩn/hiện nội dung; sản phẩm đã bán không thể khôi phục thành đang bán |
@@ -191,12 +184,14 @@ Các endpoint dùng tiền tố `/api`.
 | `GET` | `/groups?search=&categoryId=&page=&size=` | Công khai | Khám phá nhóm theo tên và danh mục hàng hóa |
 | `GET` | `/groups/mine`, `/groups/joined` | Đã xác thực | Danh sách nhóm do người dùng sở hữu hoặc đã tham gia |
 | `GET` | `/groups/{id}` | Công khai/nhóm riêng tư | Thông tin chi tiết nhóm |
-| `POST`, `PUT`, `DELETE` | `/groups`, `/groups/{id}` | Đã xác thực; sửa/xóa chỉ dành cho chủ nhóm (Admin có thể xóa) | Tạo/sửa/xóa nhóm; mỗi nhóm gắn với danh mục hàng hóa |
+| `POST`, `PUT`, `DELETE` | `/groups`, `/groups/{id}` | Đã xác thực; sửa chỉ dành cho Owner, ẩn dành cho Owner hoặc Admin | Tạo/sửa/ẩn nhóm; ẩn nhóm giữ lại bài viết và thành viên |
 | `POST`, `DELETE` | `/groups/{id}/membership` | Đã xác thực | Tham gia/rời nhóm công khai hoặc gửi/hủy yêu cầu vào nhóm riêng tư |
-| `GET`, `PUT` | `/groups/{id}/join-requests` và `/groups/{id}/join-requests/{requestId}` | Chủ nhóm/Moderator | Liệt kê, chấp nhận hoặc từ chối yêu cầu tham gia |
-| `GET`, `POST` | `/groups/{id}/posts` | Đọc nhóm công khai; đăng bài cần là thành viên | Xem/đăng bài viết văn bản và ảnh; bài thành viên chờ duyệt theo cấu hình nhóm |
-| `GET`, `PUT` | `/groups/{id}/posts/pending`, `/groups/{id}/posts/{postId}/moderation?status=APPROVED\|REJECTED` | Chủ nhóm/Moderator | Duyệt hoặc từ chối bài đang chờ |
-| `PUT`, `DELETE` | `/groups/{id}/posts/{postId}` | Tác giả; Moderator có thể quản lý bài | Sửa hoặc xóa bài viết nhóm |
+| `GET` | `/groups/posts` | Công khai; chỉ bài từ nhóm public | Feed bài viết của các nhóm công khai dùng trong Explore |
+| `GET`, `PUT` | `/groups/{id}/join-requests`, `/groups/{id}/join-requests/{requestId}` | Owner/Moderator | Liệt kê, chấp nhận hoặc từ chối yêu cầu tham gia |
+| `GET`, `PATCH`, `DELETE` | `/groups/{id}/members`, `/groups/{id}/members/{memberId}` | Owner/Moderator; đổi role chỉ Owner | Xem thành viên, đổi role và gỡ thành viên theo quyền; Moderator chỉ gỡ MEMBER thường |
+| `GET`, `POST`, `PUT` | `/groups/{id}/posts` và `/groups/{id}/posts/{postId}` | Đọc theo quyền xem nhóm; đăng bài cần là thành viên; sửa chỉ tác giả | Xem, đăng hoặc sửa bài; bài có thể cần Owner/Moderator duyệt theo cấu hình nhóm |
+| `GET` | `/groups/{id}/posts/pending`, `/groups/{id}/posts/rejected`, `/groups/{id}/posts/hidden` | Owner/Moderator | Xem các hàng chờ duyệt và bài bị từ chối/ẩn |
+| `PUT`, `DELETE`, `PATCH` | `/groups/{id}/posts/{postId}/moderation`, `/groups/{id}/posts/{postId}/hide`, `/groups/{id}/posts/{postId}/restore` | Owner/Moderator; tác giả có thể ẩn bài của mình | Duyệt/từ chối, ẩn hoặc khôi phục bài; `DELETE` cũng chỉ ẩn bài, không xóa cứng |
 
 Dashboard dùng chung tại `/manager` cho Manager và `/admin` cho Admin. Manager chỉ vận hành User/nội dung/báo cáo; Admin có thêm tab quản lý Manager, Admin và thay đổi vai trò. Thứ bậc Admin được xác định theo `users.created_at`; các admin có cùng thời điểm tạo tài khoản không thể hạ quyền lẫn nhau. Các thao tác quản trị được kiểm tra tại backend; khóa tài khoản cũng vô hiệu hóa JWT đang còn hạn.
 
@@ -229,7 +224,7 @@ Chạy backend trong thư mục `backend/otech/`:
 .\mvnw.cmd test
 ```
 
-Backend có unit test cho auth, email, post, profile, JWT, marketplace, chat và kiểm thử khởi động ứng dụng. Frontend có Playwright E2E cho marketplace, notification và một số trường hợp lỗi. CI chạy ESLint, SpotBugs, SonarQube (khi được cấu hình), backend test và Playwright E2E.
+Backend có unit test cho auth, email, post, profile, JWT, marketplace, chat và kiểm thử khởi động ứng dụng. Frontend có Playwright E2E cho marketplace, notification, hồ sơ công khai và một số trường hợp lỗi. CI chạy ESLint, SpotBugs, SonarQube (khi được cấu hình), backend test và Playwright E2E.
 
 ## Triển khai
 
@@ -267,11 +262,8 @@ Danh sách dưới đây sắp xếp các việc cần xử lý theo mức độ
 | Ưu tiên | Nợ kỹ thuật | Kế hoạch xử lý | Điều kiện hoàn tất |
 | --- | --- | --- | --- |
 | P0 | **Credential từng được commit:** cấu hình hiện không còn giá trị bí mật mặc định, nhưng credential từng xuất hiện trong lịch sử Git có thể vẫn còn hiệu lực. | Thu hồi/đổi các credential SMTP/Cloudinary và khóa JWT từng commit; giữ secret ngoài Git và cấp qua biến môi trường/secret manager riêng cho từng môi trường. | Credential cũ đã được thu hồi; source và cấu hình triển khai không chứa secret; mỗi môi trường dùng khóa riêng. |
-| P0 | **Schema không nằm trong repository:** `script.sql` ở ngoài repo; Hibernate không tự tạo schema. | Đưa schema vào repository hoặc bổ sung công cụ migration có version; thêm hướng dẫn tạo database sạch. | Một contributor clone mới có thể tạo schema và chạy test/integration setup mà không cần file ngoài workspace. |
+| P0 | **Schema bootstrap không được theo dõi trong repository:** Hibernate không tự tạo schema và không có lịch sử migration phiên bản để thiết lập database sạch. | Đưa schema bootstrap và migration có version vào repository; hướng dẫn rõ cách tạo database mới và nâng cấp database hiện có. | Một contributor clone mới có thể tạo schema và chạy ứng dụng theo quy trình được tài liệu hóa, không cần file ngoài workspace. |
 | P1 | **Thiếu coverage/API test:** backend unit test và một số luồng E2E đã chạy trong CI nhưng chưa có coverage report hoặc API test độc lập. | Bổ sung kiểm thử API cho auth/profile/posts và cấu hình báo cáo coverage/ngưỡng theo mục tiêu rubric. | Các luồng chính được kiểm tra tự động; pipeline tạo báo cáo coverage và đạt ngưỡng do nhóm thống nhất. |
-| P1 | **Các miền ngoài marketplace/chat chưa hoàn chỉnh:** tương tác bài đăng, Page, thông báo, báo cáo và quản trị vẫn thiếu API/UI đầy đủ; có khu vực cũ chỉ đổi state cục bộ hoặc giữ chỗ. | Với từng user story còn lại, bổ sung acceptance criteria, API/UI, kiểm thử và cập nhật tài liệu; ẩn hoặc vô hiệu hóa phần chưa hỗ trợ. | 100% tính năng đã cam kết có acceptance criteria, luồng backend/frontend, kiểm thử và tài liệu tương ứng. |
 | P1 | **Môi trường triển khai production chưa được cấu hình:** CI/CD, Docker, security scan, version image và health check đã có; máy chủ, secrets, TLS, monitoring/cảnh báo và lần deploy thực tế vẫn cần thiết lập. | Cấu hình GitHub secrets/environment, database/schema và host; chạy thử deploy/rollback; bổ sung giám sát/cảnh báo. | Pipeline deploy thành công trên môi trường thật; rollback đã thử và health/log/alert được theo dõi. |
-| P1 | **Giới hạn mở rộng của rate limit đăng nhập:** bộ đếm thất bại trước đây nằm trong `ConcurrentHashMap` của `AuthService`, chỉ tồn tại trong một tiến trình và mất khi restart. | Dùng Redis làm bộ đếm dùng chung có thời hạn cho rate limit đăng nhập. | Ngưỡng rate limit được áp dụng nhất quán qua các instance và bộ đếm tự hết hạn. |
-| P2 | **Thiếu tài liệu kiến trúc và dữ liệu:** chưa có đầy đủ sơ đồ nghiệp vụ, ngữ cảnh, thành phần, ERD và trình tự; chưa có từ điển dữ liệu, yêu cầu phi chức năng đo được và quyết định kiến trúc. | Bổ sung tài liệu cho các luồng và mô hình dữ liệu đang hoạt động; ghi lại lý do cho quyết định ảnh hưởng cấu trúc hệ thống. | Người tiếp nhận có thể lần theo luồng chính, hiểu schema và tra cứu lý do của quyết định kiến trúc. |
 
 P0/P1/P2 là thứ tự ưu tiên đề xuất. Nhóm phát triển cần phân công người phụ trách và mốc thời gian cho từng hạng mục trong công cụ quản lý công việc.

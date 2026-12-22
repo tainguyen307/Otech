@@ -29,6 +29,12 @@ class AuthRequestValidationTest {
     }
 
     @Test
+    void passwordResetRequiresTheSameStrongPasswordPolicyAsSignup() {
+        assertInvalid(new ResetPasswordRequest("123456", "password1!"), "newPassword");
+        assertValid(new ResetPasswordRequest("123456", "Password1!"));
+    }
+
+    @Test
     void signupRequiresUppercaseLowercaseDigitAndSpecialCharacter() {
         assertInvalid(new RegisterRequest("Test User", "user@example.com", "password1!"), "password");
         assertInvalid(new RegisterRequest("Test User", "user@example.com", "PASSWORD1!"), "password");
