@@ -5,6 +5,7 @@ import com.vn.otech.entity.AccountStatus;
 import com.vn.otech.billing.dto.BillingPackageRequest;
 import com.vn.otech.billing.dto.BillingPackageResponse;
 import com.vn.otech.billing.dto.BillingSettingRequest;
+import com.vn.otech.billing.dto.BillingSettingResponse;
 import com.vn.otech.billing.service.BillingService;
 import com.vn.otech.management.dto.AccountStatusRequest;
 import com.vn.otech.management.dto.ChangeUserRoleRequest;
@@ -107,12 +108,13 @@ public class AdminController {
     }
 
     @PutMapping("/billing/qr")
-    public String updatePaymentQr(@Valid @RequestBody BillingSettingRequest request) {
-        return billingService.updateQrImageUrl(request.qrImageUrl());
+    public BillingSettingResponse updatePaymentQr(@Valid @RequestBody BillingSettingRequest request) {
+        String qrImageUrl = billingService.updateQrImageUrl(request.qrImageUrl());
+        return new BillingSettingResponse(qrImageUrl);
     }
 
     @GetMapping("/billing/qr")
-    public String paymentQr() {
-        return billingService.getQrImageUrl();
+    public BillingSettingResponse paymentQr() {
+        return new BillingSettingResponse(billingService.getQrImageUrl());
     }
 }
