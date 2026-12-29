@@ -220,7 +220,7 @@ function ManagementDashboard({ user }) {
 
     if (activeTab === "packages") {
       try {
-        const [items, qrImageUrl] = await Promise.all([
+        const [items, qrSettings] = await Promise.all([
           requestJson(
             "/admin/billing/packages",
             undefined,
@@ -232,7 +232,7 @@ function ManagementDashboard({ user }) {
             "Unable to load the payment QR code.",
           ),
         ]);
-        setPaymentQrUrl(qrImageUrl || "");
+        setPaymentQrUrl(qrSettings?.qrImageUrl || "");
         setTableData({
           content: Array.isArray(items) ? items : [],
           page: 0,
